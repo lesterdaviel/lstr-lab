@@ -31,7 +31,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
     const cv = document.createElement('canvas');
     cv.width = w;
     cv.height = h;
-    const c = cv.getContext('2d')!;
+    const c = cv.getContext('2d', { willReadFrequently: true })!; // se lee para derivar el relieve
     c.fillStyle = base;
     c.fillRect(0, 0, w, h);
     fn(c, w, h);
@@ -293,10 +293,27 @@ export function makeMaterials(THREE: Three, texSize = 0) {
 
   // Mapas PBR derivados de la propia textura (la luminancia hace de altura):
   // normal map por diferencias finitas y un mapa ORM con oclusión en R y rugosidad en G.
+  const SCANNED: Kind[] = ['granite', 'ando', 'concrete', 'grass', 'tile', 'asphalt', 'oak', 'gravel', 'brick'];
   const derived = new Map<Kind, [T.Texture, T.Texture]>();
   const derive = (k: Kind) => {
     let d = derived.get(k);
     if (d) return d;
+    // Los que llegan escaneados arrancan con relieve plano: derivarlo costaba ~0,8 s para usarse unos fotogramas.
+    if (SCANNED.includes(k)) {
+      const one = (r: number, g: number, b: number) => {
+        const cv = document.createElement('canvas');
+        cv.width = cv.height = 4;
+        const c = cv.getContext('2d')!;
+        c.fillStyle = `rgb(${r},${g},${b})`;
+        c.fillRect(0, 0, 4, 4);
+        const t = new THREE.CanvasTexture(cv);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 8;
+        return t;
+      };
+      derived.set(k, (d = [one(128, 128, 255), one(255, 215, 0)]));
+      return d;
+    }
     const src = TEX[k].image as HTMLCanvasElement;
     const { width: w, height: h } = src;
     const px = src.getContext('2d')!.getImageData(0, 0, w, h).data;
@@ -365,7 +382,6 @@ export function makeMaterials(THREE: Three, texSize = 0) {
   // de la primera imagen; cuando llega cada mapa se cambia la imagen compartida por todos sus clones, de uno en uno para
   // no provocar tirones. Si uno falla, se queda el dibujado.
   const clones = new Map<T.Texture, T.Texture[]>();
-  const SCANNED: Kind[] = ['granite', 'ando', 'concrete', 'grass', 'tile', 'asphalt', 'oak', 'gravel', 'brick'];
   const ready: (() => void)[] = [];
   const scan = async () => {
     await Promise.all(SCANNED.map(async (k) => {
@@ -451,6 +467,7 @@ diffuseColor *= texture2D(map, (bn.y > 0.5 ? vMacro.xz : bn.x > 0.5 ? vMacro.zy 
   const macro = (m: T.MeshStandardMaterial, amt: number, dry = 0, lawn = false, box = false) => {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.macroMap = { value: macroMap };
+      sh.uniforms.uAmt = { value: amt }; // uniforme y no constante: un solo programa para todos los materiales
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMacro;').replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -465,7 +482,8 @@ diffuseColor *= texture2D(map, (bn.y > 0.5 ? vMacro.xz : bn.x > 0.5 ? vMacro.zy 
           '#include <common>',
           `#include <common>
 varying vec3 vMacro;
-uniform sampler2D macroMap;`,
+uniform sampler2D macroMap;
+uniform float uAmt;`,
         )
         .replace(
           '#include <map_fragment>',
@@ -473,7 +491,7 @@ uniform sampler2D macroMap;`,
 // Proyección que no degenera en suelos ni en muros de ningún eje.
 vec2 mu = vec2(vMacro.x + vMacro.z, vMacro.y * 0.8 + (vMacro.x - vMacro.z) * 0.5);
 float mcr = texture2D(macroMap, mu * 0.045).r * 0.6 + texture2D(macroMap, mu * 0.2 + 0.37).r * 0.4;
-diffuseColor.rgb *= 1.0 + (mcr - 0.5) * ${amt.toFixed(2)};
+diffuseColor.rgb *= 1.0 + (mcr - 0.5) * uAmt;
 ${dry ? `float dr = texture2D(macroMap, mu * 0.09 + 0.71).r;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.3, 1.14, 0.7), smoothstep(0.5, 0.8, dr) * ${dry.toFixed(2)});` : ''}
 ${lawn ? LAWN_TINT : ''}`,
@@ -481,12 +499,12 @@ ${lawn ? LAWN_TINT : ''}`,
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor * (1.0 + (0.5 - mcr) * ${(amt * 0.8).toFixed(2)}), 0.04, 1.0);`,
+roughnessFactor = clamp(roughnessFactor * (1.0 + (0.5 - mcr) * uAmt * 0.8), 0.04, 1.0);`,
         );
       // Mate: sin el reflejo especular del cielo, que en escorzo cubría el césped de una pátina gris.
       if (lawn) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectSpecular *= 0.25;\nreflectedLight.directSpecular *= 0.5;');
     };
-    m.customProgramCacheKey = () => `macro${amt}|${dry}|${lawn ? 'lawn' : ''}|${box ? 'box' : ''}`;
+    m.customProgramCacheKey = () => `macro|${dry}|${lawn ? 'lawn' : ''}|${box ? 'box' : ''}`;
     return m;
   };
   const cache = new Map<string, T.MeshStandardMaterial>();

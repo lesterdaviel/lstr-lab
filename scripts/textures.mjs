@@ -61,8 +61,8 @@ for (const [k, o] of Object.entries(SET)) {
   for (const s of [1024, 512]) {
     const W = Math.round((w * s) / 1024), H = Math.round((h * s) / 1024);
     const im = (b) => sharp(b, { raw: { width: w, height: h, channels: 3 } });
-    await im(C).resize(W, H).webp({ quality: 78, effort: 6 }).toFile(`${out}/${s}/${k}-c.webp`);
-    await im(N).resize(W, H).webp({ quality: 80, effort: 6 }).toFile(`${out}/${s}/${k}-n.webp`);
-    await im(R).resize(W >> 1, H >> 1).webp({ quality: 72, effort: 6 }).toFile(`${out}/${s}/${k}-r.webp`);
+    await im(C).resize(W, H).webp({ quality: 68, effort: 6 }).toFile(`${out}/${s}/${k}-c.webp`);
+    await im(N).resize(W, H).webp({ quality: 55, effort: 6 }).toFile(`${out}/${s}/${k}-n.webp`);
+    await im(R).resize(W >> 1, H >> 1).webp({ quality: 60, effort: 6 }).toFile(`${out}/${s}/${k}-r.webp`);
   }
 }

@@ -525,8 +525,10 @@ export default function Hero() {
         mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(0.045, Math.min(w, h, d) * 0.22)), c, x, y + h / 2, z, p);
       const glow = (c: string, i = 1.4) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i * 2.2 });
 
-      const kit: Kit = { THREE, M: makeMaterials(THREE, QUALITY[quality].tex), anim: [] };
-      kit.M.scan();
+      const kit: Kit = { THREE, RBox: RoundedBoxGeometry, M: makeMaterials(THREE, QUALITY[quality].tex), anim: [] };
+      // Con «ahorro de datos» activado se queda la versión procedural: ni texturas escaneadas ni avatares.
+      const frugal = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+      if (!frugal) kit.M.scan();
       // Cielo HDR, sol, luz ambiente y ambientes (día, atardecer, noche).
       const atm = createAtmosphere(THREE, renderer, scene, kit.M, quality);
       atm.setMood(moodRef.current, true);
@@ -1973,7 +1975,17 @@ export default function Hero() {
       io.observe(host);
 
       const v2 = new THREE.Vector3();
-      const clock = new THREE.Clock();
+      const clock = {
+        elapsedTime: 0,
+        last: performance.now(),
+        getDelta() {
+          const now = performance.now();
+          const d = (now - this.last) / 1000;
+          this.last = now;
+          this.elapsedTime += d;
+          return d;
+        },
+      };
       const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
       setBoot((b) => b + 1);
       let first = true;
@@ -1992,6 +2004,27 @@ export default function Hero() {
         const done = renderer.compileAsync(scene, camera);
         renderer.setRenderTarget(prev);
         return done;
+      };
+      // Postprocesado: sus programas también se enlazan en paralelo antes del primer fotograma (eran 2,3 s de bloqueo).
+      const compilePost = () => {
+        const s = new THREE.Scene();
+        const g = new THREE.PlaneGeometry(1, 1);
+        g.deleteAttribute('normal'); // como el cuadro de las pasadas: el atributo forma parte de la clave del programa
+        const seen = new Set<unknown>();
+        const add = (v: unknown) => {
+          if (Array.isArray(v)) return v.forEach(add);
+          if (!(v as T.Material)?.isMaterial || seen.has(v)) return;
+          seen.add(v);
+          const m = new THREE.Mesh(g, v as T.Material);
+          m.frustumCulled = false;
+          s.add(m);
+        };
+        composer.passes.forEach((p) => p.enabled && (Object.values(p).forEach(add), (p as unknown as { materials?: T.Material[] }).materials?.forEach(add)));
+        const prev = renderer.getRenderTarget();
+        renderer.setRenderTarget(composer.readBuffer);
+        const done = renderer.compileAsync(s, camera);
+        renderer.setRenderTarget(prev);
+        return done.catch(() => {});
       };
       const warmUp = () => {
         const hidden: T.Object3D[] = [];
@@ -2121,6 +2154,7 @@ export default function Hero() {
         roof.visible = !(inFloor && phase === 'interior' && roof.position.y > LIFT * 0.97);
         lobby.lid.position.y += ((opened === 4 ? LIFT : 0) - lobby.lid.position.y) * kA;
         lobby.lid.visible = !(opened === 4 && phase === 'interior' && lobby.lid.position.y > LIFT * 0.97);
+        lobby.glass.opacity += ((opened === 4 ? 0.05 : 0.3) - lobby.glass.opacity) * kH;
         rec.medals.visible = opened === 4 || fp;
         top.skyline.visible = false; // la ciudad real sustituye al skyline estilizado
         floors.forEach((g, i) => {
@@ -2146,7 +2180,7 @@ export default function Hero() {
           // Briznas 3D del césped (solar y bulevar): se colocan ya con todo el entorno construido.
           lawn = makeLawnBlades(THREE, renderer, scene, [-33.5, -37.5, 25.5, 75.5]);
           scene.add(lawn.mesh);
-          crowd.start();
+          if (!frugal) crowd.start();
           atm.bake(syncLights);
           warmUp();
         }
@@ -2319,7 +2353,7 @@ export default function Hero() {
       };
       // Antes del primer fotograma: shaders compilados en paralelo (KHR_parallel_shader_compile) mientras las texturas
       // de lo visible suben a la GPU en tandas cortas. Sin esto, el primer render lo hacía todo en una tarea de 0,8-1,5 s.
-      const shaders = compile().catch(() => {});
+      const shaders = Promise.all([compile().catch(() => {}), compilePost()]);
       const texs = new Set<T.Texture>();
       scene.traverseVisible((o) => {
         for (const m of [(o as T.Mesh).material ?? []].flat())

@@ -322,6 +322,18 @@ const vehicleKit = (k: Kit, merge: (g: T.BufferGeometry[]) => T.BufferGeometry |
     trims.set(kind, (g = merge(parts)!));
     return g;
   };
+  // Los dos faros (o los dos pilotos) son una sola malla compartida por modelo.
+  const lamps = new Map<string, T.BufferGeometry>();
+  const lightsOf = (kind: 'sedan' | 'suv' | 'van', front: boolean) => {
+    const key = kind + front;
+    let g = lamps.get(key);
+    if (!g) {
+      const { L, W, belt } = BODY[kind];
+      const one = (s: number) => (front ? new THREE.BoxGeometry(0.09, 0.05, 0.15).translate(L - 0.052, belt(L * 0.9) - 0.035, s * (W - 0.15)) : new THREE.BoxGeometry(0.05, 0.06, 0.16).translate(-L + 0.022, belt(-L) - 0.06, s * (W - 0.15)));
+      lamps.set(key, (g = merge([one(-1), one(1)])!));
+    }
+    return g;
+  };
   const paints = new Map<string, T.Material>();
   const paint = (c: string) => paints.get(c) ?? paints.set(c, new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.12 })).get(c)!;
   const make = (kind: Kind, color: string, p: T.Object3D): Vehicle => {
@@ -364,10 +376,7 @@ const vehicleKit = (k: Kit, merge: (g: T.BufferGeometry[]) => T.BufferGeometry |
     }
     for (const [wx, s] of [[-L * 0.62, 1], [L * 0.64, 1], [-L * 0.62, -1], [L * 0.64, -1]]) wheel(wx, s * (W - 0.045), r);
     const yl = BODY[shape].belt(L * 0.9) - 0.06;
-    for (const s of [-1, 1]) {
-      blk(0.09, 0.05, 0.15, head, L - 0.052, yl, s * (W - 0.15), g, false);
-      blk(0.05, 0.06, 0.16, tail, -L + 0.022, BODY[shape].belt(-L) - 0.09, s * (W - 0.15), g, false);
-    }
+    g.add(new THREE.Mesh(lightsOf(shape, true), head), new THREE.Mesh(lightsOf(shape, false), tail));
     if (kind === 'taxi') {
       // Taxi de Madrid: blanco con la franja roja diagonal en las puertas delanteras y el piloto verde de libre.
       for (const s of [-1, 1]) {
@@ -706,7 +715,7 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
       geo.setIndex(g.b.i);
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, g.m);
-      mesh.receiveShadow = !g.far;
+      mesh.receiveShadow = true; // fuera del encuadre de sombras no cuesta nada y comparte programa con el resto
       mesh.name = key;
       mesh.matrixAutoUpdate = false;
       root.add(mesh);
@@ -1138,6 +1147,7 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
         if (c.x > SPAN) c.x -= SPAN * 2;
         if (c.x < -SPAN) c.x += SPAN * 2;
         c.g.position.x = c.x;
+        c.g.userData.far = Math.abs(c.x) > 150; // más allá, la niebla ya se lo ha comido
         for (const w of c.wheels) w.rotation.z -= (c.v * dt) / 0.17;
       });
     }
@@ -1170,6 +1180,8 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
   const e = new THREE.Euler();
   const v3 = new THREE.Vector3();
   const one = new THREE.Vector3(1, 1, 1);
+  // Se reescriben en cada fotograma.
+  for (const im of [birds, leaves, carPools]) im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const updateLife = (t: number, dt: number) => {
     for (let i = 0; i < 9; i++) {
       const a = t * (0.12 + (i % 3) * 0.02) + i * 0.7;
@@ -1393,6 +1405,7 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
     },
     update(t: number, dt: number) {
       updateCars(t, dt);
+      cars.forEach((c) => c.g.children.forEach((m) => (m.visible = !c.g.userData.far)));
       updatePeople(t, dt);
       if (Q.extras) updateLife(t, dt);
       // Charcos de luz delante de los coches.

@@ -28,13 +28,18 @@ export const CORE = { x: -4.05, z: -2.2, w: 1.7, d: 3.6 };
 // y +10 % de altura libre. H es la cota superior de la caja (cubierta vegetal); ex, el eje del ascensor en el muro del núcleo.
 export const LOBBY = { x0: -5.3, x1: -3.2, z0: -0.4, z1: 2.85, H: FH + 0.19, ex: -3.85 };
 
-export type Kit = { THREE: Three; M: Materials; anim: ((t: number) => void)[] };
+type RBox = new (w: number, h: number, d: number, seg: number, r: number) => T.BufferGeometry;
+export type Kit = { THREE: Three; M: Materials; RBox: RBox; anim: ((t: number) => void)[] };
 
-export const tools = ({ THREE, M }: Kit) => {
+export const tools = ({ THREE, M, RBox }: Kit) => {
   // Cajas largas en tramos de ≤ 40 m: un triángulo de kilómetros (el suelo urbano mide 2 km) interpola la profundidad
   // con errores de centímetros que cambian con la cámara, y el asfalto asomaba por encima del césped en fotogramas sueltos.
   const blk = (w: number, h: number, d: number, m: T.Material, x: number, y: number, z: number, p: T.Object3D, shadow = true) => {
-    const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d, Math.ceil(w / 40), 1, Math.ceil(d / 40)), m);
+    // Canto vivo solo en lo que no llega a verse: forjados, pilares, peldaños, jardineras y bancos llevan un bisel de
+    // ~2 cm que recoge la luz, como en cualquier pieza de hormigón o madera real.
+    const t = Math.min(w, h, d);
+    const bevel = t >= 0.08 && Math.max(w, h, d) < 16;
+    const o = new THREE.Mesh(bevel ? new RBox(w, h, d, 1, Math.min(0.012, t * 0.16)) : new THREE.BoxGeometry(w, h, d, Math.ceil(w / 40), 1, Math.ceil(d / 40)), m);
     o.position.set(x, y + h / 2, z);
     o.castShadow = shadow;
     o.receiveShadow = true;
@@ -1052,5 +1057,5 @@ export function buildLobby(k: Kit, scene: T.Object3D, crowd: People) {
   blk(0.05, 0.12, 0.03, M.graphite, 0, 0, -0.02, pcg);
   blk(0.24, 0.155, 0.012, M.graphite, 0, 0.1, 0, pcg);
   plane(0.225, 0.14, M.screen(pt), 0, 0.1775, 0.0065, pcg);
-  return { lid, lamp, entry, pc: pcg, floor };
+  return { lid, lamp, entry, pc: pcg, floor, glass: gm };
 }

@@ -60,6 +60,7 @@ void main(){
 }`,
   });
   const pass = new (class extends Kit.Pass {
+    materials = [march, mixM];
     q = new Kit.FullScreenQuad(march);
     q2 = new Kit.FullScreenQuad(mixM);
     override setSize(w: number, h: number) {

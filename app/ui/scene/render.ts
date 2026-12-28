@@ -25,7 +25,7 @@ export function deviceQuality(): Quality {
 }
 export const QUALITY = {
   // Ciudad: mid = densidad del barrio intermedio, far = del skyline, cars/bikes = tráfico, extras = gente, pájaros y hojas.
-  high: { dpr: 2, shadow: 4096, ao: true, aoSamples: 12, bloom: true, vol: true, tex: 1024, probe: 256, samples: 4, city: { mid: 1, far: 1, cars: 12, extras: true, tex: 512 } },
+  high: { dpr: 2, shadow: 2048, ao: true, aoSamples: 12, bloom: true, vol: true, tex: 1024, probe: 256, samples: 4, city: { mid: 1, far: 1, cars: 12, extras: true, tex: 512 } },
   // Medio sin GTAO: medido, costaba +6 ms (lo mismo que alto). Lo cubren las sombras de contacto y la AO de las texturas.
   medium: { dpr: 1.5, shadow: 2048, ao: false, aoSamples: 6, bloom: true, vol: false, tex: 512, probe: 128, samples: 4, city: { mid: 0.8, far: 0.6, cars: 8, extras: true, tex: 512 } },
   low: { dpr: 1.5, shadow: 1024, ao: false, aoSamples: 0, bloom: false, vol: false, tex: 512, probe: 0, samples: 2, city: { mid: 0.55, far: 0.35, cars: 4, extras: false, tex: 256 } },
@@ -154,17 +154,19 @@ export function createAtmosphere(THREE: Three, renderer: T.WebGLRenderer, scene:
     u.stars.value = p.stars;
   };
 
-  // Un entorno PMREM por ambiente, horneado una vez: cambiar de ambiente no recalcula nada.
+  // Un entorno PMREM por ambiente, horneado la primera vez que se usa: la carga solo paga el suyo.
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   const envDome = dome(THREE, 50);
   envScene.add(envDome);
-  const env = Object.fromEntries(
-    (Object.keys(MOODS) as Mood[]).map((m) => {
+  const envs: Partial<Record<Mood, T.Texture>> = {};
+  const env = (m: Mood) => {
+    if (!envs[m]) {
       setDome(envDome, params(m));
-      return [m, pmrem.fromScene(envScene, 0, 0.1, 100).texture];
-    }),
-  ) as unknown as Record<Mood, T.Texture>;
+      envs[m] = pmrem.fromScene(envScene, 0, 0.1, 100).texture;
+    }
+    return envs[m]!;
+  };
 
   const hemi = new THREE.HemisphereLight();
   scene.add(hemi);
@@ -264,7 +266,7 @@ void main(){
         const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType });
         const cam = new THREE.CubeCamera(0.3, 1000, rt);
         cam.position.set(1.5, 3.2, 9.5);
-        scene.environment = env[mood];
+        scene.environment = env(mood);
         put(tgt);
         renderer.shadowMap.needsUpdate = true;
         cam.update(renderer, scene);
@@ -293,7 +295,7 @@ void main(){
     setMood(m: Mood, instant = false) {
       tgt = params(m);
       mood = m;
-      scene.environment = probes[m] ?? env[m];
+      scene.environment = probes[m] ?? env(m);
       if (!instant) return;
       COLORS.forEach((c) => cur[c].copy(tgt[c]));
       NUMS.forEach((n) => (cur[n] = tgt[n]));
@@ -341,6 +343,8 @@ void main(){
 export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) => T.BufferGeometry | null, scene: T.Scene, roots: T.Object3D[], anim: ((t: number) => void)[], t0: number, pause: () => Promise<void> = async () => {}) {
   const all: T.Object3D[] = [];
   scene.traverse((o) => all.push(o));
+  // Todo lo iluminado recibe sombras: mezclar unos que sí y otros que no duplicaba casi cada programa y partía los lotes.
+  all.forEach((o) => ((o as T.Mesh).material as T.MeshStandardMaterial)?.isMeshStandardMaterial && (o.receiveShadow = true));
   const st = (o: T.Object3D) => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), +o.visible];
   const base = all.map(st);
   const moving = new Set<T.Object3D>();
@@ -351,11 +355,23 @@ export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) =
   }
   anim.forEach((a) => a(t0));
 
+  // Los materiales lisos y opacos (sin mapas, sin emisión, sin shader propio) que comparten acabado se funden en uno con
+  // el color en los vértices: cientos de grises, negros y lacas distintos pasan a unos pocos lotes por planta.
+  const flats = new Map<string, T.MeshStandardMaterial>();
+  const plain = (m: T.MeshStandardMaterial) =>
+    m.type === 'MeshStandardMaterial' && !m.transparent && !m.map && !m.normalMap && !m.roughnessMap && !m.alphaTest && !m.vertexColors && !m.flatShading && !m.userData.live && (!m.emissiveMap && m.emissive.getHex() === 0) && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
+  const flatOf = (m: T.MeshStandardMaterial) => {
+    const q = (v: number) => Math.round(v * 12) / 12;
+    const k = [q(m.roughness), q(m.metalness), m.side].join('|');
+    let f = flats.get(k);
+    if (!f) flats.set(k, (f = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: q(m.roughness), metalness: q(m.metalness), side: m.side })));
+    return f;
+  };
   const rootSet = new Set(roots);
   scene.updateMatrixWorld(true);
   const inv = new THREE.Matrix4();
   const rel = new THREE.Matrix4();
-  const groups = new Map<string, { root: T.Object3D; mesh: T.Mesh; geos: T.BufferGeometry[]; list: T.Mesh[] }>();
+  const groups = new Map<string, { root: T.Object3D; mesh: T.Mesh; material: T.Material; geos: T.BufferGeometry[]; list: T.Mesh[] }>();
   for (const o of all) {
     const mesh = o as T.Mesh;
     if (!mesh.isMesh || (mesh as T.InstancedMesh).isInstancedMesh || (mesh as T.SkinnedMesh).isSkinnedMesh || Array.isArray(mesh.material)) continue;
@@ -369,10 +385,23 @@ export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) =
       }
     }
     if (!root) continue;
-    const g = mesh.geometry;
-    const key = [root.id, (mesh.material as T.Material).uuid, +mesh.castShadow, +mesh.receiveShadow, mesh.renderOrder, Object.keys(g.attributes).sort().join(), g.index ? 1 : 0].join('|');
+    let g = mesh.geometry;
+    let material = mesh.material as T.Material;
+    if (plain(material as T.MeshStandardMaterial)) {
+      const { color } = material as T.MeshStandardMaterial;
+      const n = g.attributes.position.count;
+      const col = new Float32Array(n * 3);
+      for (let i = 0; i < n * 3; i += 3) (col[i] = color.r), (col[i + 1] = color.g), (col[i + 2] = color.b);
+      g = new THREE.BufferGeometry();
+      g.setAttribute('position', mesh.geometry.attributes.position);
+      g.setAttribute('normal', mesh.geometry.attributes.normal);
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.setIndex(mesh.geometry.index);
+      material = flatOf(material as T.MeshStandardMaterial);
+    }
+    const key = [root.id, material.uuid, +mesh.castShadow, +mesh.receiveShadow, mesh.renderOrder, Object.keys(g.attributes).sort().join(), g.index ? 1 : 0].join('|');
     let e = groups.get(key);
-    if (!e) groups.set(key, (e = { root, mesh, geos: [], list: [] }));
+    if (!e) groups.set(key, (e = { root, mesh, material, geos: [], list: [] }));
     inv.copy(root.matrixWorld).invert();
     e.geos.push(g.clone().applyMatrix4(rel.multiplyMatrices(inv, mesh.matrixWorld)));
     e.list.push(mesh);
@@ -382,7 +411,7 @@ export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) =
     const geo = e.list.length > 1 ? merge(e.geos) : null;
     e.geos.forEach((g) => g.dispose());
     if (!geo) continue;
-    const out = new THREE.Mesh(geo, e.mesh.material);
+    const out = new THREE.Mesh(geo, e.material);
     out.castShadow = e.mesh.castShadow;
     out.receiveShadow = e.mesh.receiveShadow;
     out.renderOrder = e.mesh.renderOrder;
