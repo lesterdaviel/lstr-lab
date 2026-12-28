@@ -24,7 +24,7 @@ type Ctx = CanvasRenderingContext2D;
 // Paleta de la sede: hormigón gris cálido, grafito, aluminio oscuro, cristal ahumado, roble y vegetación.
 // Las texturas se dibujan en canvas (sin descargas) y la misma imagen sirve de relieve.
 // Escala de referencia: 1 unidad = 1,75 m.
-export function makeMaterials(THREE: Three) {
+export function makeMaterials(THREE: Three, texSize = 0) {
   let seed = 11;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const draw = (w: number, h: number, base: string, fn: (c: Ctx, w: number, h: number) => void) => {
@@ -203,7 +203,7 @@ export function makeMaterials(THREE: Three) {
     }),
     // Césped seamless de 1024 px: cada mancha y cada brizna que toca un borde se dibuja también en el lado opuesto.
     // Antes se cortaban en el borde de la tesela y el césped mostraba una rejilla de líneas que parpadeaba en escorzo.
-    grass: draw(1024, 1024, '#526c3d', (c, w, h) => {
+    grass: draw(256, 256, '#64743f', (c, w, h) => {
       let g = 97;
       const r = () => (g = (g * 16807) % 2147483647) / 2147483647;
       const wrap = (x: number, y: number, m: number, fn: (x: number, y: number) => void) => {
@@ -227,7 +227,7 @@ export function makeMaterials(THREE: Three) {
       // color, opacidad y grosor en Path2D: ~50 llamadas a stroke() en vez de una por brizna (carga rápida).
       const cols = ['#2f4527', '#3a542e', '#486539', '#567443', '#66844c', '#789656', '#8aa462', '#9cad6c'];
       const paths = new Map<number, Path2D>();
-      for (let i = 0; i < 80000; i++) {
+      for (let i = 0; i < 5000; i++) {
         const x = r() * w;
         const y = r() * h;
         const a = r() * Math.PI * 2;
@@ -289,7 +289,7 @@ export function makeMaterials(THREE: Three) {
     }),
   };
   type Kind = keyof typeof TEX;
-  const SCALE: Record<Kind, number> = { ando: 1, concrete: 2, oak: 0.5, grass: 3, paving: 1.2, asphalt: 3, gravel: 1, stone: 1.03, carpet: 1, tile: 1.37, granite: 1.2, brick: 0.7 };
+  const SCALE: Record<Kind, number> = { ando: 1, concrete: 2, oak: 1.1, grass: 2.4, paving: 1.2, asphalt: 4.5, gravel: 1.2, stone: 1.03, carpet: 1, tile: 1.4, granite: 1.8, brick: 1.6 };
 
   // Mapas PBR derivados de la propia textura (la luminancia hace de altura):
   // normal map por diferencias finitas y un mapa ORM con oclusión en R y rugosidad en G.
@@ -359,6 +359,33 @@ export function makeMaterials(THREE: Three) {
     };
     derived.set(k, (d = [tex(nrm), tex(orm)]));
     return d;
+  };
+
+  // Materiales escaneados (public/tex, CC0 de Poly Haven, scripts/textures.mjs). Los de canvas son el sustituto inmediato
+  // de la primera imagen; cuando llega cada mapa se cambia la imagen compartida por todos sus clones, de uno en uno para
+  // no provocar tirones. Si uno falla, se queda el dibujado.
+  const clones = new Map<T.Texture, T.Texture[]>();
+  const SCANNED: Kind[] = ['granite', 'ando', 'concrete', 'grass', 'tile', 'asphalt', 'oak', 'gravel', 'brick'];
+  const ready: (() => void)[] = [];
+  const scan = async () => {
+    await Promise.all(SCANNED.map(async (k) => {
+      try {
+        const imgs = await Promise.all(['c', 'n', 'r'].map(async (m) => {
+          const im = new Image();
+          im.src = `/tex/${texSize}/${k}-${m}.webp`;
+          await im.decode();
+          return im;
+        }));
+        const [n, r] = derive(k);
+        [TEX[k], n, r].forEach((t, i) =>
+          ready.push(() => {
+            const all = [t, ...(clones.get(t) ?? [])];
+            all.forEach((c) => c.dispose()); // otro tamaño: la textura de GPU se reserva de nuevo
+            t.source.data = imgs[i];
+            all.forEach((c) => (c.needsUpdate = true));
+          }));
+      } catch {}
+    }));
   };
 
   // Ruido de valor periódico 128² (dos octavas) para la variación macro: una lectura de textura en vez de ruido en el shader.
@@ -470,6 +497,7 @@ roughnessFactor = clamp(roughnessFactor * (1.0 + (0.5 - mcr) * ${(amt * 0.8).toF
       const [n, r] = derive(k);
       const [map, normalMap, orm] = [TEX[k], n, r].map((t) => {
         const c = t.clone();
+        clones.set(t, [...(clones.get(t) ?? []), c]);
         c.repeat.set(rx, ry);
         if (o.rot) {
           c.rotation = Math.PI / 2;
@@ -520,6 +548,24 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
     return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, metalness: 0.5, roughness: 0.35, emissive: glow ? color : '#000000', emissiveMap: glow ? map : null, emissiveIntensity: glow });
   };
 
+  // Baño de luz: degradado vertical aditivo para proyectores empotrados sobre muros y pavimento (sin luces reales).
+  const washMap = (() => {
+    const cv = document.createElement('canvas');
+    cv.width = 64;
+    cv.height = 128;
+    const c = cv.getContext('2d')!;
+    const im = c.createImageData(64, 128);
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 64; x++) {
+        const v = 1 - y / 127; // 0 abajo … 1 arriba
+        const u = (x / 63) * 2 - 1;
+        const cone = Math.exp(-((u / (0.42 + v * 0.55)) ** 2) * 1.6) * (1 - Math.abs(u) ** 6);
+        const a = cone * Math.exp(-v * 2.6) * (1 - v ** 4) * Math.min(1, v * 40 + 0.35);
+        im.data.set([255, 255, 255, a * 255], (y * 64 + x) * 4);
+      }
+    c.putImageData(im, 0, 0);
+    return new THREE.CanvasTexture(cv);
+  })();
   const std = (color: string, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   return {
     ando: (w: number, h: number) => surf('ando', w / 0.51, h / 1.03, { bump: 0.9, macro: 0.2 }),
@@ -558,8 +604,12 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
       fresnel(new THREE.MeshPhysicalMaterial({ color: '#26302f', transparent: true, opacity: 0.3, roughness: 0.06, envMapIntensity: 1.4, depthWrite: false, side: THREE.DoubleSide }), 10, 0.85),
     // Pantalla electrónica: vidrio negro brillante que refleja el entorno y emite su imagen.
     screen: (tex: T.Texture) => new THREE.MeshStandardMaterial({ color: '#06080b', roughness: 0.2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 1.35 }),
+    wash: new THREE.MeshBasicMaterial({ map: washMap, color: '#ffb673', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     sign,
     macro,
+    // Descarga de los mapas escaneados y sustitución por fotograma (devuelve true mientras quede algo por subir).
+    scan,
+    swap: () => ready.shift()?.(),
   };
 }
 

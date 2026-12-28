@@ -20,6 +20,7 @@ import { makeWorld, makeWalker, buildLift, buildBounds, FP, STOPS, type Box, typ
 import { makeFpAudio, type FpAudio } from './scene/fpaudio';
 import { buildStreets, buildCity, type City } from './scene/city';
 import { makeLawnBlades } from './scene/lawn';
+import { makeVolumetric } from './scene/volumetric';
 import { openContactCard } from './BusinessCard';
 import DotaStats from './DotaStats';
 
@@ -435,7 +436,7 @@ export default function Hero() {
       if (SECTIONS.includes(location.hash)) return location.replace(`/portfolio/${location.hash}`);
       const THREE = await import('three');
       setBoot((b) => b + 1);
-      const [{ OrbitControls }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { mergeGeometries }] = await Promise.all([
+      const [{ OrbitControls }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { mergeGeometries }, PassKit] = await Promise.all([
         import('three/examples/jsm/controls/OrbitControls.js'),
         import('three/examples/jsm/geometries/RoundedBoxGeometry.js'),
         import('three/examples/jsm/postprocessing/EffectComposer.js'),
@@ -445,6 +446,7 @@ export default function Hero() {
         import('three/examples/jsm/postprocessing/OutputPass.js'),
         import('three/examples/jsm/postprocessing/ShaderPass.js'),
         import('three/examples/jsm/utils/BufferGeometryUtils.js'),
+        import('three/examples/jsm/postprocessing/Pass.js'),
       ]);
       if (dead) return;
       setBoot((b) => b + 1);
@@ -522,7 +524,8 @@ export default function Hero() {
         mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(0.045, Math.min(w, h, d) * 0.22)), c, x, y + h / 2, z, p);
       const glow = (c: string, i = 1.4) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i * 2.2 });
 
-      const kit: Kit = { THREE, M: makeMaterials(THREE), anim: [] };
+      const kit: Kit = { THREE, M: makeMaterials(THREE, QUALITY[quality].tex), anim: [] };
+      kit.M.scan();
       // Cielo HDR, sol, luz ambiente y ambientes (día, atardecer, noche).
       const atm = createAtmosphere(THREE, renderer, scene, kit.M, quality);
       atm.setMood(moodRef.current, true);
@@ -1170,7 +1173,10 @@ export default function Hero() {
           hovered = i;
           setHover(i);
         },
-        mood: (m) => atm.setMood(m),
+        mood: (m) => {
+          atm.setMood(m);
+          if (cityDone) atm.bake(syncLights);
+        },
         quality: (q) => setManual(q),
         fp: (on) => (on ? enterFp() : fp && leaveFp()),
         fpAct: () => act(),
@@ -1704,7 +1710,7 @@ export default function Hero() {
         audio?.update(camera, dt, { inside: lvl >= 0 || inCab, lift: inCab && lift.L.mode === 'moving', floor: lvl, cars: city.near(camera.position.x, camera.position.z) });
       };
       // Solo pruebas (?achdev): acceso al visitante, al ascensor y a las colisiones.
-      if (ach.dev) (window as unknown as { lstrFp?: unknown }).lstrFp = { renderer, scene, city, atm, walker, lift, world, keys, look, enter: enterFp, leave: leaveFp, act, respawn, level: () => fpLevel, target: () => target?.label() ?? null, ent, its: () => its.map((i) => [i.label(), ...i.p.toArray().map((n) => +n.toFixed(2))]), cam: () => camera.position.toArray(), blocked: (a: number[], b: number[], r: number) => world.blocked(new THREE.Vector3(...a), new THREE.Vector3(...b), r, chosenNow) };
+      if (ach.dev) (window as unknown as { lstrFp?: unknown }).lstrFp = { mood: (m: Mood) => (atm.setMood(m, true), atm.bake(syncLights)), renderer, scene, city, atm, walker, lift, world, keys, look, enter: enterFp, leave: leaveFp, act, respawn, level: () => fpLevel, target: () => target?.label() ?? null, ent, its: () => its.map((i) => [i.label(), ...i.p.toArray().map((n) => +n.toFixed(2))]), cam: () => camera.position.toArray(), blocked: (a: number[], b: number[], r: number) => world.blocked(new THREE.Vector3(...a), new THREE.Vector3(...b), r, chosenNow) };
 
       // Movimiento ambiental: un vaivén lentísimo fuera, que se para en cuanto tocas la escena.
       let idle = 0;
@@ -1834,7 +1840,15 @@ export default function Hero() {
             }
           });
         };
+        // A media resolución: el filtro de ruido de la propia pasada disuelve la diferencia y cuesta ~4 veces menos.
+        const aoSize = ao.setSize.bind(ao);
+        ao.setSize = (w, h) => aoSize(Math.ceil(w / 2), Math.ceil(h / 2));
         composer.addPass(ao);
+      }
+      const vol = Q.vol && ao ? makeVolumetric(THREE, PassKit, camera, atm.sun, () => ao.depthTexture ?? null) : null;
+      if (vol) {
+        composer.addPass(vol.pass);
+        atm.setVolumetric((c, k) => vol.set(c, QUALITY[quality].vol ? k : 0));
       }
       const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.3, 2.4);
       // Limita los picos HDR antes del bloom (máx. 8 por canal, conservando el tono) y suaviza el umbral:
@@ -2130,6 +2144,7 @@ export default function Hero() {
           lawn = makeLawnBlades(THREE, renderer, scene, [-33.5, -37.5, 25.5, 75.5]);
           scene.add(lawn.mesh);
           crowd.start();
+          atm.bake(syncLights);
           warmUp();
         }
         city.update(clock.elapsedTime + T0, rm ? 0 : dt);
@@ -2159,6 +2174,7 @@ export default function Hero() {
           }
         }
         cullTiny();
+        kit.M.swap();
         const tf1 = performance.now();
         if (perf.post) composer.render(dt);
         else renderer.render(scene, camera);

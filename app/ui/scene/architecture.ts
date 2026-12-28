@@ -148,10 +148,10 @@ const UP = { x: 0, y: 1, z: 0 };
 // huecos entre hojas. Hojas y cortezas se dibujan una vez en canvas; el viento las mece en el vertex shader.
 export type Species = 'plane' | 'olive' | 'pine' | 'shrub';
 const LEAF: Record<Species, { cols: string[]; n: number; size: [number, number]; shape: 'palm' | 'lance' | 'needle' | 'oval' }> = {
-  plane: { cols: ['#6c8a3c', '#7f9c47', '#5b7733', '#94ad57', '#4e6a2e', '#a3b565'], n: 70, size: [24, 38], shape: 'palm' },
-  olive: { cols: ['#8e9a76', '#a5ae8c', '#6f7b5b', '#7f8a68', '#b8bfa2'], n: 340, size: [16, 28], shape: 'lance' },
-  pine: { cols: ['#3f5a30', '#4d6a38', '#5b7740', '#35502a', '#647f45'], n: 110, size: [28, 42], shape: 'needle' },
-  shrub: { cols: ['#3f6431', '#4f763a', '#5f8644', '#35562b', '#6d9150'], n: 260, size: [10, 18], shape: 'oval' },
+  plane: { cols: ['#5f7a37', '#6f8a40', '#516b30', '#7f974c', '#465f2b', '#8a9f55'], n: 250, size: [12, 20], shape: 'palm' },
+  olive: { cols: ['#8e9a76', '#a5ae8c', '#6f7b5b', '#7f8a68', '#b8bfa2'], n: 520, size: [12, 21], shape: 'lance' },
+  pine: { cols: ['#3f5a30', '#4d6a38', '#5b7740', '#35502a', '#647f45'], n: 210, size: [18, 28], shape: 'needle' },
+  shrub: { cols: ['#3f6431', '#4f763a', '#5f8644', '#35562b', '#6d9150'], n: 420, size: [8, 14], shape: 'oval' },
 };
 const BARK: Record<Species, [string, string[]]> = {
   plane: ['#b3ab8a', ['#8b8a6a', '#d8d0b2', '#76785e', '#c4bd9a']],
@@ -182,7 +182,8 @@ const veg = (k: Kit) => {
       const inner = i < tot - L.n; // primero el follaje interior, más oscuro: da profundidad al racimo
       // Más densidad en el centro del racimo y hojas que se pierden hacia el borde.
       const a = rnd() * 6.283;
-      const r = Math.sqrt(rnd()) * (inner ? 92 : 112);
+      // Contorno irregular: lóbulos y huecos, para que el racimo no se lea como un disco.
+      const r = Math.sqrt(rnd()) * (inner ? 88 : 116) * (0.78 + 0.22 * Math.sin(a * 5 + 1.3) * Math.sin(a * 3));
       const x = 128 + Math.cos(a) * r;
       const y = 128 + Math.sin(a) * r * 0.92;
       const sz = L.size[0] + rnd() * (L.size[1] - L.size[0]);
@@ -247,7 +248,7 @@ const veg = (k: Kit) => {
     const map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 4;
-    leaf[sp] = windy(new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, roughness: 0.8 }), false);
+    leaf[sp] = windy(new THREE.MeshStandardMaterial({ map, alphaTest: 0.42, alphaToCoverage: true, roughness: 0.78 }), false);
 
     const [bv, b] = canvas(128, 256);
     const [base, spots] = BARK[sp];
@@ -341,7 +342,7 @@ export function tree(k: Kit, x: number, z: number, s: number, p: T.Object3D, y =
     g.add(m);
   };
   const leaves = (c: T.Vector3, r: number) => {
-    const m = new THREE.Mesh(V.card[sp], V.leaf[sp]);
+    const m = new THREE.Mesh(V.card[sp].clone(), V.leaf[sp]);
     m.position.copy(c);
     m.rotation.set((rnd() - 0.5) * (sp === 'pine' ? 0.3 : 0.9), rnd() * 6.28, (rnd() - 0.5) * (sp === 'pine' ? 0.3 : 0.9));
     m.scale.set(r, r * (sp === 'pine' ? 0.8 : 1), r);
@@ -366,14 +367,34 @@ export function tree(k: Kit, x: number, z: number, s: number, p: T.Object3D, y =
       }
     }
   };
+  // Normales de copa: cada racimo mira hacia fuera desde el centro del árbol, así el sol modela la copa entera como un
+  // volumen (lado iluminado, lado en sombra) y no cada tarjeta por separado.
+  const shape = () => {
+    const cards = g.children.filter((o) => (o as T.Mesh).material === V.leaf[sp]) as T.Mesh[];
+    if (sp === 'shrub' || cards.length < 4) return;
+    const bb = new THREE.Box3();
+    cards.forEach((c) => bb.expandByPoint(c.position));
+    const c0 = bb.getCenter(V3(0, 0, 0)).add(V3(0, -(bb.max.y - bb.min.y) * 0.25, 0));
+    const p1 = V3(0, 0, 0), n1 = V3(0, 0, 0), q = new THREE.Quaternion();
+    for (const c of cards) {
+      c.updateMatrix();
+      q.copy(c.quaternion).invert();
+      const P = c.geometry.attributes.position, N = c.geometry.attributes.normal;
+      for (let i = 0; i < P.count; i++) {
+        p1.fromBufferAttribute(P, i).applyMatrix4(c.matrix).sub(c0).normalize();
+        n1.fromBufferAttribute(N, i).applyQuaternion(c.quaternion).multiplyScalar(0.35).add(p1).normalize().applyQuaternion(q);
+        N.setXYZ(i, n1.x, n1.y, n1.z);
+      }
+    }
+  };
   const lean = (rnd() - 0.5) * 0.12;
   if (sp === 'plane') {
     const top = V3(lean, 1.55, (rnd() - 0.5) * 0.06);
     limb(V3(0, 0, 0), V3(lean * 0.4, 0.8, 0), 0.11, 0.085);
     limb(V3(lean * 0.4, 0.8, 0), top, 0.085, 0.065);
-    crown(top, lite ? 4 : 6, 0.75, 0.9, 0.05, lite ? 3 : 6, [0.55, 0.85]);
-    crown(top.clone().add(V3(0, 0.6, 0)), lite ? 2 : 3, 0.4, 1.2, 0.04, lite ? 3 : 4, [0.6, 0.8]);
-    leaves(top.clone().add(V3(0, 2.0, 0)), 0.9);
+    crown(top, lite ? 5 : 7, 0.75, 0.9, 0.05, lite ? 4 : 9, [0.42, 0.66], 0.55);
+    crown(top.clone().add(V3(0, 0.6, 0)), lite ? 3 : 4, 0.4, 1.2, 0.04, lite ? 4 : 8, [0.42, 0.62], 0.6);
+    for (let i = 0; i < 4; i++) leaves(top.clone().add(V3((rnd() - 0.5) * 0.5, 1.75 + rnd() * 0.3, (rnd() - 0.5) * 0.5)), 0.55);
   } else if (sp === 'olive') {
     // Tronco corto y retorcido que se abre en tres brazos.
     const a = V3(0, 0, 0);
@@ -393,6 +414,7 @@ export function tree(k: Kit, x: number, z: number, s: number, p: T.Object3D, y =
   } else {
     for (let i = 0; i < 5; i++) leaves(V3((rnd() - 0.5) * 0.3, 0.18 + rnd() * 0.1, (rnd() - 0.5) * 0.3), 0.32 + rnd() * 0.1);
   }
+  shape();
   return g;
 }
 
@@ -631,6 +653,9 @@ export function buildFloorShell(k: Kit, g: T.Group, f: number, n: number) {
   blk(0.035, 0.035, D + ov, M.graphite, W / 2 + ovR - 0.02, FH - RT - 0.035, ov / 2, cut);
   if (ov) blk(W + ovR - 0.02, 0.012, ov - 0.04, M.oak(W + ovR, ov, true), ovR / 2, FH - RT - 0.012, D / 2 + ov / 2, cut, false); // sofito de roble
   if (ovR) blk(ovR - 0.02, 0.012, D, M.oak(ovR, D), W / 2 + ovR / 2, FH - RT - 0.012, 0, cut, false);
+  // Luz lineal rasante embutida en el sofito: dibuja el canto de cada forjado al caer la tarde.
+  if (ov) blk(W - 0.1, 0.008, 0.022, M.deco, 0, FH - RT - 0.02, D / 2 + ov - 0.12, cut, false);
+  if (ovR) blk(0.022, 0.008, D - 0.1, M.deco, W / 2 + ovR - 0.09, FH - RT - 0.02, 0, cut, false);
 
   // Muros ciegos de hormigón visto: fondo e izquierda (la izquierda apoya en el núcleo).
   blk(W, h, 0.12, M.ando(W, h), 0, SLAB, -D / 2 + 0.06, g);
@@ -805,6 +830,11 @@ export function buildCore(k: Kit, scene: T.Object3D, n: number) {
   blk(t, H - y0, rz1 - rz0, M.ando(rz1 - rz0, H - y0), rx, y0, LIFT_Z, scene);
   blk(w + 0.06, 0.12, d + 0.06, M.concrete(w, d), x, H, z, scene);
   blk(w + 0.08, 0.025, d + 0.08, M.graphite, x, H + 0.12, z, scene);
+  // Proyectores al pie del núcleo: bañan el hormigón visto de abajo arriba y dejan leer el rótulo de noche.
+  plane(w * 0.95, H * 0.62, M.wash, x, LOBBY.H + 0.1 + H * 0.31, fz + 0.012, scene);
+  plane(d * 0.6, H * 0.8, M.wash, x - w / 2 - 0.012, H * 0.4, z, scene, 0, -Math.PI / 2);
+  plane(w * 0.9, 1.5, M.wash, x, H - 1.35 + 0.35, fz + 0.014, scene);
+  plane(w * 0.9, 1.5, M.wash, x, H - 1.35 + 0.35, z - d / 2 - 0.012, scene, 0, Math.PI);
   // Rasgadura vertical de la escalera.
   const sx = x + w / 2 - 0.36;
   const y1 = FH + 0.35;

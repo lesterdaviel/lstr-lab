@@ -25,10 +25,10 @@ export function deviceQuality(): Quality {
 }
 export const QUALITY = {
   // Ciudad: mid = densidad del barrio intermedio, far = del skyline, cars/bikes = tráfico, extras = gente, pájaros y hojas.
-  high: { dpr: 2, shadow: 2048, ao: true, aoSamples: 12, bloom: true, samples: 4, city: { mid: 1, far: 1, cars: 12, extras: true, tex: 512 } },
+  high: { dpr: 2, shadow: 4096, ao: true, aoSamples: 12, bloom: true, vol: true, tex: 1024, probe: 256, samples: 4, city: { mid: 1, far: 1, cars: 12, extras: true, tex: 512 } },
   // Medio sin GTAO: medido, costaba +6 ms (lo mismo que alto). Lo cubren las sombras de contacto y la AO de las texturas.
-  medium: { dpr: 1.5, shadow: 2048, ao: false, aoSamples: 6, bloom: true, samples: 4, city: { mid: 0.8, far: 0.6, cars: 8, extras: true, tex: 512 } },
-  low: { dpr: 1.5, shadow: 1024, ao: false, aoSamples: 0, bloom: false, samples: 2, city: { mid: 0.55, far: 0.35, cars: 4, extras: false, tex: 256 } },
+  medium: { dpr: 1.5, shadow: 2048, ao: false, aoSamples: 6, bloom: true, vol: false, tex: 512, probe: 128, samples: 4, city: { mid: 0.8, far: 0.6, cars: 8, extras: true, tex: 512 } },
+  low: { dpr: 1.5, shadow: 1024, ao: false, aoSamples: 0, bloom: false, vol: false, tex: 512, probe: 0, samples: 2, city: { mid: 0.55, far: 0.35, cars: 4, extras: false, tex: 256 } },
 } as const;
 
 // Ambientes. Temperaturas de referencia: mañana ~5000 K con sol bajo del este, día 5500 K, hora dorada ~2900 K, hora azul y luna frías.
@@ -39,38 +39,42 @@ const MOODS = {
   // Mañana: sol bajo por el este (lado opuesto al ocaso), luz fresca y limpia, sombras largas pero suaves, algo de
   // bruma y el horizonte apenas cálido. Interiores tenues y farolas apagadas.
   morning: {
-    zenith: '#4a82c4', horizon: '#e3dccf', ground: '#8a8780', sun: '#ffe9d2', glowCol: '#ffe2bf', sunI: 2.7, dir: [-0.85, 0.5, 0.7], disc: 9, glow: 0.45,
-    hemiSky: '#d2e0ef', hemiGround: '#878272', hemiI: 0.6, envI: 0.72, exposure: 0.9, interior: 0.85, lamps: 0, win: 0.04, bloom: 0.09, soft: 2.8,
-    cloudLit: '#fffaf2', cloudShade: '#a9b4c4', cloud: 0.36, stars: 0, fogD: 0.0046, mtn: '#8597b1',
-    lift: [0, 0.002, 0.006], gain: [1.01, 1, 0.99], sat: 0.96, contrast: 1.03,
+    zenith: '#5b93d0', horizon: '#ece4d6', ground: '#9a9689', sun: '#ffe6c8', glowCol: '#ffe2bf', sunI: 4.3, dir: [-0.85, 0.5, 0.7], disc: 9, glow: 0.45,
+    hemiSky: '#dbe6f2', hemiGround: '#9a917d', hemiI: 0.42, envI: 0.95, exposure: 1.02, interior: 1.1, lamps: 0, win: 0.04, bloom: 0.2, soft: 2.8, vol: 0.0034,
+    cloudLit: '#fffaf2', cloudShade: '#b4bfce', cloud: 0.4, stars: 0, fogD: 0.0048, mtn: '#94a6bf',
+    lift: [0, 0.002, 0.006], gain: [1.01, 1, 0.985], sat: 0.94, contrast: 1.05,
   },
+  // Día: sol alto y neutro, hormigón gris limpio, cielo azul natural y sombras algo frías con detalle.
   day: {
-    zenith: '#3d78bd', horizon: '#cddbe4', ground: '#8f8e86', sun: '#fff1e2', glowCol: '#fff3dc', sunI: 3.1, dir: [0.5, 1.15, 0.75], disc: 8, glow: 0.25,
-    hemiSky: '#d4e2f0', hemiGround: '#8a8574', hemiI: 0.55, envI: 0.75, exposure: 0.88, interior: 0.9, lamps: 0.1, win: 0, bloom: 0.08, soft: 2,
-    cloudLit: '#ffffff', cloudShade: '#a6b1c0', cloud: 0.42, stars: 0, fogD: 0.004, mtn: '#7f93ad',
-    lift: [0, 0, 0], gain: [1, 1, 1], sat: 0.98, contrast: 1.04,
+    zenith: '#4c8bd0', horizon: '#dbe6ec', ground: '#a09d92', sun: '#fff3e4', glowCol: '#fff3dc', sunI: 4.3, dir: [0.62, 0.95, 0.72], disc: 8, glow: 0.25,
+    hemiSky: '#dfe9f3', hemiGround: '#a39c88', hemiI: 0.4, envI: 1, exposure: 1, interior: 1.2, lamps: 0.1, win: 0, bloom: 0.16, soft: 2, vol: 0.001,
+    cloudLit: '#ffffff', cloudShade: '#b3bdca', cloud: 0.46, stars: 0, fogD: 0.0042, mtn: '#90a3bb',
+    lift: [0, 0.001, 0.004], gain: [1, 1, 1], sat: 0.93, contrast: 1.06,
   },
+  // Hora dorada: el dorado vive en el sol y en las altas luces; cielo, ambiente y sombras son azulados. Antes horizonte,
+  // suelo y ambiente eran marrones y teñían toda la escena.
   sunset: {
-    zenith: '#58699c', horizon: '#f0bb8c', ground: '#5a5046', sun: '#ffbf80', glowCol: '#ffb070', sunI: 3.3, dir: [1, 0.27, 0.42], disc: 14, glow: 1.15,
-    hemiSky: '#b7c1dc', hemiGround: '#64594a', hemiI: 0.55, envI: 0.6, exposure: 0.97, interior: 1.3, lamps: 1, win: 0.28, bloom: 0.18, soft: 3.2,
-    cloudLit: '#ffc69a', cloudShade: '#86708a', cloud: 0.5, stars: 0, fogD: 0.0047, mtn: '#7a6f8c',
-    lift: [0, 0.004, 0.012], gain: [1.02, 1, 0.98], sat: 0.95, contrast: 1.05,
+    zenith: '#5f7fb6', horizon: '#f2cba0', ground: '#6f6c70', sun: '#ffb066', glowCol: '#ffb070', sunI: 5.4, dir: [1, 0.3, 0.62], disc: 14, glow: 0.95,
+    hemiSky: '#b4c4e4', hemiGround: '#6c6a70', hemiI: 0.55, envI: 0.85, exposure: 1.02, interior: 1.7, lamps: 1, win: 0.28, bloom: 0.3, soft: 3.2, vol: 0.0036,
+    cloudLit: '#ffd2aa', cloudShade: '#8c84a4', cloud: 0.52, stars: 0, fogD: 0.0044, mtn: '#8a86a6',
+    lift: [-0.002, 0.004, 0.016], gain: [1.015, 1, 0.99], sat: 0.95, contrast: 1.05,
   },
   blue: {
-    zenith: '#122150', horizon: '#6a7aa6', ground: '#262a36', sun: '#8fa4dd', glowCol: '#f08a5a', sunI: 0.45, dir: [1, 0.16, 0.42], disc: 0, glow: 0.55,
-    hemiSky: '#5b6fa6', hemiGround: '#262833', hemiI: 0.75, envI: 0.55, exposure: 1.2, interior: 2, lamps: 1.4, win: 0.85, bloom: 0.26, soft: 3.5,
-    cloudLit: '#c69aac', cloudShade: '#38426a', cloud: 0.34, stars: 0.35, fogD: 0.0052, mtn: '#2f3a5e',
-    lift: [0.002, 0.006, 0.02], gain: [0.98, 1, 1.03], sat: 0.96, contrast: 1.05,
+    zenith: '#1d3a80', horizon: '#93a2cc', ground: '#343a4c', sun: '#9db3ee', glowCol: '#f29a6c', sunI: 0.8, dir: [1, 0.35, 0.62], disc: 0, glow: 0.55,
+    hemiSky: '#7f97d2', hemiGround: '#3a3e4e', hemiI: 1.0, envI: 1.15, exposure: 1.7, interior: 3.2, lamps: 1.6, win: 0.85, bloom: 0.42, soft: 3.5, vol: 0,
+    cloudLit: '#d3aab8', cloudShade: '#4a5788', cloud: 0.36, stars: 0.3, fogD: 0.005, mtn: '#43517c',
+    lift: [0.002, 0.005, 0.014], gain: [1, 1, 1.01], sat: 0.9, contrast: 1.04,
   },
+  // Noche: la luz de la luna modela los volúmenes con negros legibles; protagonizan el edificio y la calle iluminados.
   night: {
-    zenith: '#050916', horizon: '#232c4a', ground: '#101117', sun: '#a9bcff', glowCol: '#8aa0e0', sunI: 0.6, dir: [-0.4, 0.9, 0.5], disc: 1.2, glow: 0.08,
-    hemiSky: '#3a4a78', hemiGround: '#1a1a20', hemiI: 0.6, envI: 0.6, exposure: 1.35, interior: 2.3, lamps: 1.8, win: 1, bloom: 0.32, soft: 3,
-    cloudLit: '#39425f', cloudShade: '#12182a', cloud: 0.3, stars: 1, fogD: 0.0051, mtn: '#141a2c',
-    lift: [0.004, 0.008, 0.022], gain: [0.98, 1, 1.04], sat: 0.92, contrast: 1.06,
+    zenith: '#0b1532', horizon: '#3a4870', ground: '#1b1e29', sun: '#a9bcff', glowCol: '#8aa0e0', sunI: 0.9, dir: [-0.4, 0.9, 0.5], disc: 1.2, glow: 0.08,
+    hemiSky: '#5b6fa8', hemiGround: '#2c2d36', hemiI: 1.0, envI: 1.2, exposure: 2, interior: 3.6, lamps: 2, win: 1, bloom: 0.48, soft: 3, vol: 0,
+    cloudLit: '#4a5478', cloudShade: '#1a2340', cloud: 0.32, stars: 1, fogD: 0.005, mtn: '#1f2845',
+    lift: [0.003, 0.006, 0.014], gain: [1, 1, 1.01], sat: 0.88, contrast: 1.04,
   },
 } as const;
 const COLORS = ['zenith', 'horizon', 'ground', 'sun', 'glowCol', 'hemiSky', 'hemiGround', 'cloudLit', 'cloudShade', 'mtn'] as const;
-const NUMS = ['sunI', 'disc', 'glow', 'hemiI', 'envI', 'exposure', 'interior', 'lamps', 'win', 'bloom', 'soft', 'sat', 'contrast', 'cloud', 'stars', 'fogD'] as const;
+const NUMS = ['sunI', 'disc', 'glow', 'hemiI', 'envI', 'exposure', 'interior', 'lamps', 'win', 'bloom', 'soft', 'sat', 'contrast', 'cloud', 'stars', 'fogD', 'vol'] as const;
 
 // Cielo procedural en HDR: degradado horizonte-cénit, halo y disco solar, estrellas y una capa de nubes fbm
 // proyectada sobre un plano (sin estirarse junto al horizonte), con volumen aparente: el lado hacia el sol se ilumina
@@ -202,6 +206,11 @@ void main(){
   let tgt = cur;
   let bloom: { strength: number } | null = null;
   let gradeU: typeof grade.uniforms | null = null;
+  let vol: ((c: T.Color, k: number) => void) | null = null;
+  const volC = new THREE.Color();
+  const WHITE = new THREE.Color(1, 1, 1);
+  const probes: Partial<Record<Mood, T.Texture>> = {};
+  let mood: Mood = 'sunset';
 
   const apply = () => {
     setDome(sky, cur);
@@ -221,6 +230,7 @@ void main(){
     emissive.forEach(([m, i]) => (m.emissiveIntensity = i * cur.interior));
     M.deco.emissiveIntensity = 2.4 * cur.lamps;
     if (bloom) bloom.strength = cur.bloom;
+    vol?.(volC.copy(cur.sun).lerp(WHITE, 0.35), cur.vol * cur.sunI);
     if (gradeU) {
       gradeU.lift.value.copy(cur.lift);
       gradeU.gain.value.copy(cur.gain);
@@ -231,6 +241,40 @@ void main(){
 
   return {
     grade,
+    sun,
+    setVolumetric: (h: typeof vol) => (vol = h),
+    // Sonda de reflexión: seis vistas del entorno real (calle, árboles, fachadas y suelo soleado) desde delante de la
+    // sede, filtradas con PMREM. Sustituye al cielo desnudo como entorno: el vidrio refleja la ciudad y la luz indirecta
+    // trae el rebote del suelo. Se hornea una vez por ambiente, ya con la luz de destino, y se guarda.
+    bake(sync: () => void) {
+      const size = QUALITY[quality].probe;
+      if (!size) return;
+      if (!probes[mood]) {
+        const keep = {} as P;
+        COLORS.forEach((c) => (keep[c] = cur[c].clone()));
+        NUMS.forEach((n) => (keep[n] = cur[n]));
+        for (const v of ['dir', 'lift', 'gain'] as const) keep[v] = cur[v].clone();
+        const put = (p: P) => {
+          COLORS.forEach((c) => cur[c].copy(p[c]));
+          NUMS.forEach((n) => (cur[n] = p[n]));
+          for (const v of ['dir', 'lift', 'gain'] as const) cur[v].copy(p[v]);
+          apply();
+          sync();
+        };
+        const rt = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType });
+        const cam = new THREE.CubeCamera(0.3, 1000, rt);
+        cam.position.set(1.5, 3.2, 9.5);
+        scene.environment = env[mood];
+        put(tgt);
+        renderer.shadowMap.needsUpdate = true;
+        cam.update(renderer, scene);
+        probes[mood] = pmrem.fromCubemap(rt.texture).texture;
+        rt.dispose();
+        put(keep);
+        renderer.shadowMap.needsUpdate = true;
+      }
+      scene.environment = probes[mood]!;
+    },
     // Tras construir la escena: recoge las luces interiores y engancha bloom y gradación.
     attach(b: { strength: number } | null, g: typeof grade.uniforms) {
       lights = [];
@@ -248,7 +292,8 @@ void main(){
     // la hora elegida: el sol giraba, las sombras barrían el césped y el cielo cambiaba de color nada más cargar.
     setMood(m: Mood, instant = false) {
       tgt = params(m);
-      scene.environment = env[m];
+      mood = m;
+      scene.environment = probes[m] ?? env[m];
       if (!instant) return;
       COLORS.forEach((c) => cur[c].copy(tgt[c]));
       NUMS.forEach((n) => (cur[n] = tgt[n]));
@@ -282,7 +327,10 @@ void main(){
       sun.shadow.normalBias = 0.008 + (0.014 * r) / 13;
       sun.position.copy(sun.target.position).addScaledVector(cur.dir, 35);
     },
-    dispose: () => pmrem.dispose(),
+    dispose: () => {
+      Object.values(probes).forEach((t) => t.dispose());
+      pmrem.dispose();
+    },
   };
 }
 

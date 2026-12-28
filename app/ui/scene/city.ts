@@ -2,6 +2,7 @@ import type * as T from 'three';
 import { tools, tree, bush, grasses, type Kit } from './architecture';
 import type { People } from './people';
 import { QUALITY, type Quality } from './render';
+import { carBody } from './carbody';
 
 type Three = typeof import('three');
 type AtmP = { lamps: number; win: number; horizon: T.Color; mtn: T.Color; fogD: number; dir: T.Vector3 };
@@ -270,7 +271,7 @@ const facade = (THREE: Three, f: Fac, R: number) => {
 export type Kind = 'sedan' | 'suv' | 'van' | 'taxi' | 'moto';
 const COLORS = ['#3a3f45', '#d8d4cb', '#2c3e57', '#8a8d91', '#1d1e21', '#7b2a25', '#e9e7e2', '#40513f', '#b7b2a6', '#24324a'];
 type Vehicle = { g: T.Group; wheels: T.Mesh[]; len: number; kind: Kind };
-const vehicleKit = (k: Kit) => {
+const vehicleKit = (k: Kit, merge: (g: T.BufferGeometry[]) => T.BufferGeometry | null) => {
   const { THREE, M } = k;
   const { blk } = tools(k);
   const rubber = new THREE.MeshStandardMaterial({ color: '#18191b', roughness: 0.85 });
@@ -278,17 +279,48 @@ const vehicleKit = (k: Kit) => {
   const tail = new THREE.MeshStandardMaterial({ color: '#7a1620', emissive: '#ff2030', emissiveIntensity: 0.2, roughness: 0.4 });
   const taxiLight = new THREE.MeshStandardMaterial({ color: '#d9ffe0', emissive: '#2bd65a', emissiveIntensity: 1.2 });
   const red = new THREE.MeshStandardMaterial({ color: '#c3202a', roughness: 0.4 });
-  const wheelG = new THREE.CylinderGeometry(0.17, 0.17, 0.12, 16);
-  wheelG.rotateX(Math.PI / 2);
-  const ex = (pts: number[][], depth: number) => {
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([a, b]) => new THREE.Vector2(a, b))), { depth, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2, curveSegments: 3 });
-    g.translate(0, 0, -depth / 2);
+  // Piezas oscuras y metálicas de cada vehículo, fundidas en una malla con color por vértice (una sola llamada).
+  const trimM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.25 });
+  const tinted = (g: T.BufferGeometry, col: string) => {
+    const c = new THREE.Color(col);
+    const n = g.attributes.position.count;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3));
+    g.deleteAttribute('uv');
     return g;
   };
-  const SHAPES = {
-    sedan: [ex([[-1.25, 0.14], [1.25, 0.14], [1.28, 0.34], [1.18, 0.45], [0.5, 0.5], [-1.05, 0.52], [-1.26, 0.44]], 0.92), ex([[0.48, 0.49], [0.08, 0.8], [-0.76, 0.8], [-1.06, 0.51]], 0.78)],
-    suv: [ex([[-1.3, 0.18], [1.3, 0.18], [1.33, 0.46], [1.2, 0.6], [0.55, 0.64], [-1.25, 0.66], [-1.32, 0.56]], 0.98), ex([[0.53, 0.63], [0.2, 0.98], [-1.22, 0.98], [-1.24, 0.65]], 0.86)],
-    van: [ex([[-1.45, 0.16], [1.45, 0.16], [1.47, 0.5], [1.22, 0.72], [0.95, 1.18], [-1.45, 1.18]], 1.0), ex([[1.2, 0.74], [0.97, 1.12], [0.62, 1.12], [0.62, 0.74]], 1.02)],
+  const bx = (w: number, h: number, d: number, x: number, y: number, z: number, col: string) => tinted(new THREE.BoxGeometry(w, h, d).translate(x, y, z), col);
+  const wheelG = (() => {
+    const parts = [tinted(new THREE.CylinderGeometry(0.17, 0.17, 0.12, 22).rotateX(Math.PI / 2), '#1b1c1e')];
+    for (const s of [-1, 1]) {
+      parts.push(tinted(new THREE.CylinderGeometry(0.115, 0.115, 0.004, 22).rotateX(Math.PI / 2).translate(0, 0, s * 0.061), '#3a3c40'));
+      parts.push(tinted(new THREE.TorusGeometry(0.113, 0.009, 6, 22).translate(0, 0, s * 0.061), '#b9bcc0'));
+      for (let i = 0; i < 5; i++) parts.push(tinted(new THREE.BoxGeometry(0.024, 0.11, 0.008).translate(0, 0.055, s * 0.065).rotateZ((i / 5) * Math.PI * 2), '#c3c6ca'));
+    }
+    return merge(parts)!;
+  })();
+  const BODY = { sedan: carBody(THREE, 'sedan'), suv: carBody(THREE, 'suv'), van: carBody(THREE, 'van') };
+  const trims = new Map<string, T.BufferGeometry>();
+  const trimOf = (kind: 'sedan' | 'suv' | 'van', r: number) => {
+    let g = trims.get(kind);
+    if (g) return g;
+    const { L, W } = BODY[kind];
+    const y = kind === 'sedan' ? 0.13 : 0.165;
+    const parts = [
+      bx(L * 1.86, 0.05, W * 1.8, 0, y, 0, '#17181a'), // bajos
+      bx(0.03, 0.1, W * 1.25, L - 0.012, y + 0.11, 0, '#141517'), // calandra
+      bx(0.03, 0.06, W * 1.5, -L + 0.012, y + 0.07, 0, '#1b1c1f'), // difusor
+      bx(0.012, 0.055, 0.26, L + 0.008, y + 0.05, 0, '#e8e8e4'), // matrículas
+      bx(0.012, 0.055, 0.26, -L - 0.006, y + 0.16, 0, '#e8e8e4'),
+    ];
+    for (const s of [-1, 1]) {
+      for (const wx of [-L * 0.62, L * 0.64]) parts.push(tinted(new THREE.CylinderGeometry(0.205 * r, 0.205 * r, 0.02, 24).rotateX(Math.PI / 2).translate(wx, 0.175 * r, s * (W - 0.012)), '#0e0f10'));
+      const mx = kind === 'van' ? 0.86 : 0.42;
+      parts.push(bx(0.07, 0.07, 0.1, mx, BODY[kind].belt(mx) + 0.07, s * (W + 0.03), '#1d1e21')); // retrovisores
+      parts.push(bx(L * 1.1, 0.012, 0.012, -0.05, y + 0.09, s * (W + 0.002), '#1d1e21')); // taloneras
+      for (const hx of kind === 'van' ? [0.55] : [-0.42, 0.08]) parts.push(bx(0.1, 0.014, 0.014, hx, BODY[kind].belt(hx) - 0.06, s * (W + 0.002), '#8f9296')); // tiradores
+    }
+    trims.set(kind, (g = merge(parts)!));
+    return g;
   };
   const paints = new Map<string, T.Material>();
   const paint = (c: string) => paints.get(c) ?? paints.set(c, new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.32, metalness: 0.55, clearcoat: 1, clearcoatRoughness: 0.12 })).get(c)!;
@@ -297,7 +329,8 @@ const vehicleKit = (k: Kit) => {
     p.add(g);
     const wheels: T.Mesh[] = [];
     const wheel = (x: number, z: number, r = 1) => {
-      const w = new THREE.Mesh(wheelG, rubber);
+      const w = new THREE.Mesh(wheelG, trimM);
+      w.castShadow = true;
       w.position.set(x, 0.17 * r, z);
       w.scale.set(r, r, kind === 'moto' ? 0.6 : 1);
       g.add(w);
@@ -322,29 +355,27 @@ const vehicleKit = (k: Kit) => {
       return { g, wheels, len: 1.3, kind };
     }
     const shape = kind === 'taxi' ? 'sedan' : kind;
-    const [body, cab] = SHAPES[shape];
-    for (const [geo, m] of [[body, paint(kind === 'taxi' ? '#f4f3ef' : color)], [cab, M.darkGlass]] as const) {
+    const { L, W, paint: body, glass: cab } = BODY[shape];
+    const r = shape === 'sedan' ? 1 : 1.12;
+    for (const [geo, m] of [[body, paint(kind === 'taxi' ? '#f4f3ef' : color)], [cab, M.darkGlass], [trimOf(shape, r), trimM]] as const) {
       const o = new THREE.Mesh(geo, m);
-      o.castShadow = true;
+      o.castShadow = o.receiveShadow = true;
       g.add(o);
     }
-    const L = kind === 'van' ? 1.45 : kind === 'suv' ? 1.3 : 1.25;
-    const W = kind === 'van' ? 0.54 : kind === 'suv' ? 0.53 : 0.5;
-    const r = kind === 'sedan' || kind === 'taxi' ? 1 : 1.12;
-    for (const [wx, wz] of [[-L * 0.64, W - 0.03], [L * 0.64, W - 0.03], [-L * 0.64, -W + 0.03], [L * 0.64, -W + 0.03]]) wheel(wx, wz, r);
-    const yl = kind === 'van' ? 0.42 : kind === 'suv' ? 0.44 : 0.34;
+    for (const [wx, s] of [[-L * 0.62, 1], [L * 0.64, 1], [-L * 0.62, -1], [L * 0.64, -1]]) wheel(wx, s * (W - 0.045), r);
+    const yl = BODY[shape].belt(L * 0.9) - 0.06;
     for (const s of [-1, 1]) {
-      blk(0.02, 0.05, 0.16, head, L - 0.01, yl, s * (W - 0.16), g, false);
-      blk(0.02, 0.05, 0.14, tail, -L + 0.01, yl + 0.06, s * (W - 0.14), g, false);
+      blk(0.09, 0.05, 0.15, head, L - 0.052, yl, s * (W - 0.15), g, false);
+      blk(0.05, 0.06, 0.16, tail, -L + 0.022, BODY[shape].belt(-L) - 0.09, s * (W - 0.15), g, false);
     }
     if (kind === 'taxi') {
       // Taxi de Madrid: blanco con la franja roja diagonal en las puertas delanteras y el piloto verde de libre.
       for (const s of [-1, 1]) {
-        const band = blk(0.5, 0.06, 0.005, red, 0.15, 0.36, s * (W + 0.045), g, false);
+        const band = blk(0.42, 0.05, 0.005, red, 0.15, 0.3, s * (W + 0.003), g, false);
         band.rotation.z = 0.45;
       }
-      blk(0.3, 0.07, 0.12, new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.5 }), -0.3, 0.8, 0, g);
-      blk(0.06, 0.05, 0.06, taxiLight, -0.12, 0.8, 0.0, g, false);
+      blk(0.3, 0.07, 0.12, new THREE.MeshStandardMaterial({ color: '#f4f3ef', roughness: 0.5 }), -0.28, 0.83, 0, g);
+      blk(0.06, 0.05, 0.06, taxiLight, -0.12, 0.835, 0.0, g, false);
     }
     return { g, wheels, len: L * 2 + 0.1, kind };
   };
@@ -1052,7 +1083,7 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
   root.add(lampPools);
 
   // ---------- Tráfico ----------
-  const VK = vehicleKit(k);
+  const VK = vehicleKit(k, o.merge);
   type Car = Vehicle & { lane: number; x: number; v: number; vmax: number };
   const cars: Car[] = [];
   const carPools = new THREE.InstancedMesh(poolGeo, poolMat('#fff2dc'), 40);
@@ -1319,6 +1350,7 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
     stuccoVars.forEach((m) => (m.emissiveIntensity = p.win * 1.1));
     const n = Math.max(0, Math.min(1, (p.lamps - 0.3) / 1.1));
     (lampPools.material as T.MeshBasicMaterial).opacity = n * 0.5;
+    M.wash.opacity = n * 0.62;
     (carPools.material as T.MeshBasicMaterial).opacity = n * 0.4;
     VK.head.emissiveIntensity = 0.3 + n * 3.2;
     VK.tail.emissiveIntensity = 0.2 + n * 2;
