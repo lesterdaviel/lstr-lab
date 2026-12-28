@@ -13,7 +13,8 @@ import { DOTA_STATS } from '../data/dota-stats';
 import { PROFILE, positioning, type Entry } from '../data/profile';
 
 import ClassicControls from '../ui/ClassicControls';
-import { Identity, ages, github as GH, ProjectBrief, projects, QuickLinks } from '../ui/Profile';
+import { Identity, ProjectBrief, QuickLinks } from '../ui/Profile';
+import { DISCARDED, DOTA, GITHUB as GH, LAB, LIFESIM as LIFE, LIFESIM_FIGURES, project, projects } from '../data/projects';
 
 const LIFESIM = [
   ['El mapa es la interfaz', 'Para estudiar vas al centro de estudios. Para cambiar de barrio bajas al metro y pagas el billete.'],
@@ -37,9 +38,9 @@ const SPECIALISTS = [
 // Conclusiones de claude-lab/results (baseline, fases 03–06 y catalogo.md).
 const VERDICT = [
   ['¿Hacen bien el trabajo?', 'Sí, siempre.', 'Aprobaron el corrector oculto en todas las ejecuciones, sin necesitar ni una ronda de corrección.', true],
-  ['¿Mejor que Opus solo?', 'No, en estas tareas.', 'Opus solo también lo aprobó todo y cuesta entre 2,5 y 3,5 veces menos.', false],
-  ['¿Se pueden mejorar?', 'Sí: la mitad de tiempo.', 'Con cambios medidos uno a uno, de 347 s a 176 s de mediana (−49 %) sin perder calidad.', true],
-  ['¿Qué decidí?', 'Opus solo por defecto.', '/autodev sólo cuando lo pido. Lo que no mejoró nada se descartó: un agente Debugger y un ajuste de permisos.', false],
+  ['¿Mejor que Opus solo?', 'No, en estas tareas.', `Opus solo también lo aprobó todo y cuesta entre ${LAB.cheaper} veces menos.`, false],
+  ['¿Se pueden mejorar?', 'Sí: la mitad de tiempo.', `Con cambios medidos uno a uno, de ${LAB.before} s a ${LAB.after} s de mediana (${LAB.cut}) sin perder calidad.`, true],
+  ['¿Qué decidí?', 'Opus solo por defecto.', `/autodev sólo cuando lo pido. ${DISCARDED}`, false],
 ] as const;
 
 function Head({ n, tag, title, children }: { n: string; tag: string; title: string; children?: React.ReactNode }) {
@@ -107,9 +108,9 @@ export default function Portfolio() {
         <section aria-label="Evidencias" className="evidence">
           <div>
             <p><b>2</b> juegos jugables</p>
-            <div role="group" aria-label="Cifras del repositorio de LIFE//SIM, diciembre de 2026">
-              <small><strong>LIFE//SIM</strong> Cifras del repositorio · diciembre de 2026</small>
-              <p><b>333</b> commits</p><p><b>~120.000</b> líneas de TypeScript</p><p><b>199</b> scripts de verificación</p>
+            <div role="group" aria-label={`Cifras del repositorio de LIFE//SIM, ${LIFE.asOf}`}>
+              <small><strong>LIFE//SIM</strong> Cifras del repositorio · {LIFE.asOf}</small>
+              {LIFESIM_FIGURES.map(([n, t]) => <p key={t}><b>{n}</b> {t}</p>)}
             </div>
           </div>
         </section>
@@ -159,7 +160,7 @@ export default function Portfolio() {
         <section id="lifesim" className={band}>
           <div className="mx-auto max-w-[1240px]">
             <Head n="1" tag="Simulador de vida · Phaser 3 · TypeScript" title="LIFE//SIM: una ciudad entera donde el mapa es el menú">
-              Un simulador de vida con vista cenital ({ages}). Texturas, edificios y personajes se dibujan por código desde una paleta propia.
+              Un simulador de vida con vista cenital ({LIFE.ages}). Texturas, edificios y personajes se dibujan por código desde una paleta propia.
             </Head>
             <ProjectBrief index={0} />
 
@@ -192,7 +193,7 @@ export default function Portfolio() {
             </div>
 
             <dl className="reveal mt-14 grid grid-cols-2 gap-6 border-t border-edge pt-8 md:grid-cols-4">
-              {[['333', 'commits'], ['~120.000', 'líneas de TypeScript'], ['199', 'scripts de verificación'], ['368', 'archivos de código']].map(([n, t]) => (
+              {[...LIFESIM_FIGURES, [LIFE.files, 'archivos de código']].map(([n, t]) => (
                 <div key={t}>
                   <dt className="sr-only">{t}</dt>
                   <dd className="font-display text-[clamp(30px,4vw,48px)] font-bold leading-none text-go">{n}</dd>
@@ -211,8 +212,8 @@ export default function Portfolio() {
             </div>
 
             <div className="reveal mt-10 flex flex-wrap gap-3">
-              <PlayButton src="/lifesim/" title="LIFE//SIM">Jugar aquí mismo</PlayButton>
-              <a href={`${GH}/lifesim`} target="_blank" rel="noreferrer" className="btn btn-ghost">Ver el código ↗</a>
+              <PlayButton src={project('lifesim').demo} title="LIFE//SIM">Jugar aquí mismo</PlayButton>
+              <a href={project('lifesim').code} target="_blank" rel="noreferrer" className="btn btn-ghost">Ver el código ↗</a>
             </div>
           </div>
         </section>
@@ -261,12 +262,12 @@ export default function Portfolio() {
             </div>
 
             <p className="reveal mt-10 max-w-[46em] text-mute">
-              Un único HTML de unas 29.800 líneas con más de 40 módulos. La interfaz nunca toca el motor, la partida completa es JSON y los tests simulan
+              Un único HTML de unas {DOTA.htmlLines} líneas con más de {DOTA.modules} módulos. La interfaz nunca toca el motor, la partida completa es JSON y los tests simulan
               cientos de carreras comprobando contabilidad, trofeos y torneos.
             </p>
             <div className="reveal mt-8 flex flex-wrap gap-3">
-              <PlayButton src="/dota-career-sim/" title="Dota 2 Career Sim">Jugar aquí mismo</PlayButton>
-              <a href={`${GH}/dota-career-sim`} target="_blank" rel="noreferrer" className="btn btn-ghost">Ver el código ↗</a>
+              <PlayButton src={project('dota').demo} title="Dota 2 Career Sim">Jugar aquí mismo</PlayButton>
+              <a href={project('dota').code} target="_blank" rel="noreferrer" className="btn btn-ghost">Ver el código ↗</a>
             </div>
             <p className="mt-6 text-[13px] text-mute">Proyecto de fan sin afiliación con Valve. Dota 2 es una marca de Valve Corporation.</p>
           </div>
@@ -316,7 +317,7 @@ export default function Portfolio() {
                 <h3 className="text-2xl font-bold text-ink">Cómo los mejoré</h3>
                 <p>
                   La primera medida mostró el problema: los agentes acertaban, pero tardaban más y costaban 3,5 veces más. La repetición de arriba enseña por qué:
-                  casi todo el tiempo se iba en verificar, y un especialista quedaba bloqueado sin aportar nada.
+                  la verificación dominaba el tiempo, y un especialista quedaba bloqueado sin aportar nada.
                 </p>
                 <p>
                   Cambié una cosa cada vez y la medí: contratos más claros entre agentes, especialistas sólo cuando hacen falta y un cierre más ligero en tareas pequeñas.

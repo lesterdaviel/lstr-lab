@@ -1,6 +1,6 @@
 'use client';
 import {useEffect} from 'react';
-import {projects} from './Profile';
+import {projects} from '../data/projects';
 
 export default function ClassicControls(){
   useEffect(()=>{

@@ -1,17 +1,10 @@
 'use client';
 import { useState } from 'react';
+import { ARMS, usd } from '../data/projects';
 
-// claude-lab, tarea T1 en modo ECO (fase06-matriz.md, catalogo.md): medianas de 3 ejecuciones por versión;
-// Opus solo, 1 ejecución (baseline.md). Todas aprobaron el corrector oculto.
-const ARMS = [
-  { name: 'Agentes · versión original', time: 347, cost: 1.13, note: 'mediana de 3' },
-  { name: 'Agentes · contratos optimizados', time: 219, cost: 0.98, note: 'mediana de 3' },
-  { name: 'Agentes · + cierre ligero', time: 176, cost: 1.1, note: 'mediana de 3' },
-  { name: 'Opus solo, sin agentes', time: 453, cost: 0.4, note: '1 ejecución', solo: true },
-];
 const METRICS = {
   time: { label: 'Tiempo', max: 480, f: (v: number) => `${v} s` },
-  cost: { label: 'Coste', max: 1.2, f: (v: number) => `$${v.toFixed(2).replace('.', ',')}` },
+  cost: { label: 'Coste', max: 1.2, f: usd },
 };
 
 export default function LabBars() {

@@ -7,7 +7,8 @@ import { ach } from './achievements/store';
 import { useAch, downloadCv, openCollection } from './achievements/Achievements';
 import { ACHIEVEMENTS, RARITY } from './achievements/catalog';
 import { Medal } from './achievements/Medal';
-import { ages, ProjectBrief } from './Profile';
+import { ProjectBrief } from './Profile';
+import { DISCARDED, GITHUB as GH, LAB, LIFESIM, project } from '../data/projects';
 import { AGENTS } from './agents';
 import { Logo } from './brand/Logo';
 import { makeMaterials } from './scene/materials';
@@ -44,7 +45,7 @@ const play = (src: string, title: string) => () => window.dispatchEvent(new Cust
 // Las secciones editoriales viven en el portfolio clásico.
 const goTo = (id: string) => () => location.assign(`/portfolio/${id}`);
 const SECTIONS = ['#lifesim', '#dota', '#agentes', '#lab', '#contacto', '#perfil', '#retail'];
-const GH = 'https://github.com/lesterdaviel';
+const P = { lifesim: project('lifesim'), dota: project('dota'), agentes: project('agentes'), lab: project('lab') };
 
 type Action = [string, () => void];
 // Punto interactivo: solo sobre objetos con contenido real (captura, texto del proyecto o una acción que funciona).
@@ -71,14 +72,14 @@ const FLOORS: Floor[] = [
   {
     name: 'LIFE//SIM',
     kicker: 'Planta 01 · la ciudad',
-    text: 'Un simulador de vida con vista cenital (' + ages + '): el mapa es el menú. Trabajas, coges el metro, compras y descansas en una ciudad que funciona sola.',
-    status: 'Jugable en el navegador',
-    tech: ['Phaser 3', 'TypeScript', 'Vite'],
-    role: 'Proyecto propio: diseño el juego y el equipo de agentes de IA que lo programa. 333 commits y unas 120.000 líneas de TypeScript.',
+    text: 'Un simulador de vida con vista cenital (' + LIFESIM.ages + '): el mapa es el menú. Trabajas, coges el metro, compras y descansas en una ciudad que funciona sola.',
+    status: P.lifesim.status,
+    tech: P.lifesim.tech.split(' · '),
+    role: `Proyecto propio: diseño el juego y el equipo de agentes de IA que lo programa. ${LIFESIM.commits} commits y unas ${LIFESIM.lines.slice(1)} líneas de TypeScript (${LIFESIM.asOf}).`,
     shots: [['/img/plaza-dia.png', 'La plaza del metro de día'], ['/img/plaza-tarde.png', 'La plaza al atardecer'], ['/img/plaza-noche.png', 'La plaza de noche'], ['/img/decathlon-running.png', 'Dentro del Decathlon']],
-    play: ['Jugar LIFE//SIM', play('/lifesim/', 'LIFE//SIM')],
+    play: ['Jugar LIFE//SIM', play(P.lifesim.demo, 'LIFE//SIM')],
     section: ['Ver el proyecto ↗', goTo('#lifesim')],
-    repo: `${GH}/lifesim`,
+    repo: P.lifesim.code,
     spots: [
       // Mesa digital: abre el modo presentación con gameplay real grabado del juego.
       { id: 'lifesim:table', kind: 'gameplay', label: 'LIFE//SIM · Ver gameplay', at: [0.1, 0.72, 0.55], title: 'Mesa digital de LIFE//SIM' },
@@ -89,13 +90,13 @@ const FLOORS: Floor[] = [
     name: 'Dota 2 Career Sim',
     kicker: 'Planta 02 · el bootcamp',
     text: 'De los 16 años a la retirada: entrenas en el bootcamp, compites y cambias de equipo. Cada partido se decide con azar, pero con contexto.',
-    status: 'Jugable en el navegador',
-    tech: ['JavaScript sin dependencias', 'Un único HTML', '40+ módulos', 'Tests de cientos de carreras'],
+    status: P.dota.status,
+    tech: P.dota.tech.split(' · '),
     role: 'Proyecto propio de fan, sin afiliación con Valve. La interfaz nunca toca el motor y la partida completa es JSON.',
     shots: [['/img/cover.webp', 'Inicio de carrera'], ['/img/profile.webp', 'Identidad'], ['/img/team.webp', 'Tu equipo'], ['/img/series.webp', 'Series y torneos']],
-    play: ['Jugar tu carrera', play('/dota-career-sim/', 'Dota 2 Career Sim')],
+    play: ['Jugar tu carrera', play(P.dota.demo, 'Dota 2 Career Sim')],
     section: ['Ver el proyecto ↗', goTo('#dota')],
-    repo: `${GH}/dota-career-sim`,
+    repo: P.dota.code,
     spots: [
       {
         label: 'Puesto de juego', n: [0, 0, 1], r: 2.2,
@@ -103,7 +104,7 @@ const FLOORS: Floor[] = [
         title: 'Siéntate a jugar',
         text: 'Creas a un aspirante y lo llevas hasta el final: entrenas, compites, recibes ofertas, cambias de equipo y descubres qué legado dejaste.',
         img: '/img/cover.webp',
-        actions: [['Jugar tu carrera', play('/dota-career-sim/', 'Dota 2 Career Sim')]],
+        actions: [['Jugar tu carrera', play(P.dota.demo, 'Dota 2 Career Sim')]],
       },
       {
         label: 'Pantalla de análisis', n: [1, 0, 0], r: 2.3,
@@ -132,8 +133,8 @@ const FLOORS: Floor[] = [
     name: 'Agentes de IA',
     kicker: 'Planta 03 · el taller',
     text: 'Agentes con roles fijos planifican, programan, prueban y evalúan cada cambio de LIFE//SIM. Los robots de esta planta son ellos.',
-    status: 'En uso con /autodev, cuando lo pido',
-    tech: ['Claude Code', 'Codex', 'Opus + Sonnet', 'Chrome DevTools'],
+    status: P.agentes.status,
+    tech: P.agentes.tech.split(' · '),
     role: 'Proyecto propio: los roles, los contratos entre agentes y el ciclo /autodev, que funciona en cualquier proyecto.',
     shots: [],
     section: ['Ver a los agentes ↗', goTo('#agentes')],
@@ -157,8 +158,8 @@ const FLOORS: Floor[] = [
     name: 'Laboratorio',
     kicker: 'Planta 04 · el laboratorio',
     text: 'Aquí se mide si los agentes valen la pena: mismos tickets, corrector oculto y comparación contra Opus trabajando solo. Al fondo, la sala Fashion & Business Intelligence: una marca simulada de principio a fin y un informe con datos reales del sector.',
-    status: 'En investigación · medido en diciembre de 2026 · muestras pequeñas',
-    tech: ['claude-lab', 'Corrector oculto', 'Opus', 'Sonnet'],
+    status: P.lab.status,
+    tech: P.lab.tech.split(' · '),
     role: 'Proyecto propio: diseño las pruebas y el corrector, y mido cada mejora una a una.',
     shots: [],
     section: ['Leer los resultados ↗', goTo('#lab')],
@@ -170,7 +171,7 @@ const FLOORS: Floor[] = [
         label: 'Gráfica de resultados', n: [0, 0, 1], r: 2.1,
         at: [-0.55, 1.5, -2.04],
         title: 'Lo que salió',
-        text: 'De 347 s a 176 s de mediana (−49 %) sin perder calidad. Aun así, Opus solo cuesta entre 2,5 y 3,5 veces menos, así que trabaja por defecto.',
+        text: `De ${LAB.before} s a ${LAB.after} s de mediana (${LAB.cut}) sin perder calidad. Aun así, Opus solo cuesta entre ${LAB.cheaper} veces menos, así que trabaja por defecto.`,
         actions: [['Leer los resultados ↗', goTo('#lab')]],
       },
       {
@@ -192,7 +193,7 @@ const FLOORS: Floor[] = [
         label: 'Mesa de trabajo',
         at: [0.35, 0.8, -0.35],
         title: '¿Qué decidí?',
-        text: 'Opus solo por defecto y /autodev solo cuando lo pido. Lo que no mejoró nada se descartó: un agente Debugger y un ajuste de permisos.',
+        text: `Opus solo por defecto y /autodev solo cuando lo pido. ${DISCARDED}`,
       },
     ],
   },
@@ -2765,7 +2766,7 @@ export default function Hero() {
               type="button"
               onClick={() => {
                 api.current?.unpresent();
-                play('/lifesim/', 'LIFE//SIM')();
+                play(P.lifesim.demo, 'LIFE//SIM')();
               }}
               className={pbtn(true)}
             >

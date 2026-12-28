@@ -1,4 +1,5 @@
 import type * as T from 'three';
+import { ARMS } from '../../data/projects';
 import { contactShadow } from './materials';
 import type { Materials } from './materials';
 import { FH, size } from './architecture';
@@ -1203,7 +1204,7 @@ export function buildInteriors(c: InteriorCtx, floors: T.Group[]) {
     ['IA', 'VIDEOJUEGOS', 'MODA', 'NEGOCIO'].forEach((n, i) => flat(0.4, 0.06, M.sign(n, '#e9e4da', 6.6), lib, -1.15 + (i + 0.5) * 0.575, 1.66, 0.12));
 
     // Escritorio principal: nogal, ultrawide y monitor vertical, lámpara, torre y la gráfica real del laboratorio.
-    const rows = [['Agentes (original)', 347, '#ff6a2b'], ['Contratos optimizados', 219, '#4cc9f0'], ['+ cierre ligero', 176, '#3ddc84'], ['Opus solo (1 ejecución)', 453, '#c9d1d9']] as const;
+    const rows = ARMS.map((a, i) => [a.short, a.time, ['#ff6a2b', '#4cc9f0', '#3ddc84', '#c9d1d9'][i]] as const);
     const chart = c.screen(512, 200, (x, t) => {
       x.fillStyle = '#0d1b2a';
       x.fillRect(0, 0, 512, 200);
@@ -1215,7 +1216,7 @@ export function buildInteriors(c: InteriorCtx, floors: T.Group[]) {
       x.font = '15px system-ui, sans-serif';
       rows.forEach(([label, v, col], i) => {
         const y = 50 + i * 36;
-        const w = (v / 453) * 230 * e;
+        const w = (v / Math.max(...ARMS.map((a) => a.time))) * 230 * e;
         x.fillStyle = '#9fb0c3';
         x.fillText(label, 16, y + 19);
         x.fillStyle = col;

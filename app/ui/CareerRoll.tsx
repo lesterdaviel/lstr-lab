@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { DOTA } from '../data/projects';
 
 // Desenlaces y su frecuencia real en 600 carreras simuladas (README del juego, balance BAL-01).
 export const OUT = [
@@ -56,7 +57,7 @@ export default function CareerRoll() {
       <div>
         <p className="font-pixel text-[12px] text-mute">Prueba el motor</p>
         <h3 className="mt-2 text-2xl font-extrabold">Simula una carrera</h3>
-        <p className="mt-2 text-mute">Cada tirada usa la frecuencia real de cada desenlace en 600 carreras simuladas por el juego.</p>
+        <p className="mt-2 text-mute">Cada tirada usa la frecuencia real de cada desenlace en {DOTA.careers} carreras simuladas por el juego.</p>
         <div className="mt-6 min-h-[112px] border border-edge bg-night p-5" aria-live="polite">
           {shown === null ? (
             <p className="text-mute">Tu jugador de 16 años espera su primera oportunidad…</p>

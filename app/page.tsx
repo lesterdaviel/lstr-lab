@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useState, type ComponentType } from 'react';
-import { Identity, QuickLinks, projects } from './ui/Profile';
+import { Identity, QuickLinks } from './ui/Profile';
+import { projects } from './data/projects';
 import { GameViewer } from './ui/Play';
 import Achievements from './ui/achievements/Achievements';
 import BusinessCard from './ui/BusinessCard';

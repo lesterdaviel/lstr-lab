@@ -1,8 +1,12 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { LAB, RUN, SOLO, usd } from '../data/projects';
 
-// Repetición de una ejecución real: T1-autodev-2026-12-01T13-35-36 (claude-lab), 649 s comprimidos.
-const END = 649;
+// Recreación acelerada de una ejecución real (RUN, en data/projects): los instantes salen de su registro. No es en vivo.
+const END = RUN.seconds;
+const STEP = 3; // segundos del registro por cada TICK
+const TICK = 50; // ms
+const SPEED = (STEP * 1000) / TICK;
 const STAGES = [
   { id: 'planner', name: 'Planner', model: 'Sonnet · lee', from: 24, to: 54 },
   { id: 'builder', name: 'Builder', model: 'Opus · edita', from: 136, to: 180 },
@@ -22,7 +26,7 @@ const LOG: [number, string, string?][] = [
   [540, 'checks · terminados'],
   [614, 'evaluator · audita diff y pruebas'],
   [623, 'evaluator · PASS', 'pass'],
-  [649, 'corrector oculto · PASS · 649 s · $1,43', 'pass'],
+  [END, `corrector oculto · PASS · ${END} s · ${usd(RUN.cost)}`, 'pass'],
 ];
 
 export default function AgentReplay() {
@@ -51,32 +55,55 @@ export default function AgentReplay() {
   useEffect(() => {
     if (!playing) return;
     const id = setInterval(() => setT((v) => {
-      if (v + 3 >= END) {
+      if (v + STEP >= END) {
         setPlaying(false);
         return END;
       }
-      return v + 3;
-    }), 50);
+      return v + STEP;
+    }), TICK);
     return () => clearInterval(id);
   }, [playing]);
+
+  const toggle = () => {
+    started.current = true; // a partir de aquí manda el visitante: ya no arranca sola
+    if (!playing && t === END) setT(0);
+    setPlaying(!playing);
+  };
+  const restart = () => {
+    started.current = true;
+    setT(0);
+    setPlaying(true);
+  };
 
   const state = (s: (typeof STAGES)[number]) => (t < s.from ? 'idle' : t < s.to ? 'run' : s.blocked ? 'blocked' : 'done');
   const shown = LOG.filter(([at]) => at <= t);
 
   return (
     <div id="repeticion" ref={box} className="hud p-5 md:p-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-5">
         <div>
-          <p className="font-semibold text-lg">Repetición real · tarea T1 · 649 s · 1,43 $ · <time dateTime="2026-12-01">1 de diciembre de 2026</time></p>
-          <p className="mt-2 text-mute">Recreación visual acelerada del registro de /autodev. Los tiempos y el coste corresponden a esta ejecución individual.</p>
-          <p className="mt-1 font-pixel text-[28px] text-cyan" aria-live="off">t = {t} s</p>
+          <p className="text-[clamp(20px,2vw,26px)] font-semibold leading-tight">Repetición real · Tarea {RUN.task}</p>
+          <p className="mt-2 font-mono text-[15px]">
+            {RUN.seconds} s · {usd(RUN.cost)} · <time dateTime={RUN.iso}>{RUN.date}</time>
+          </p>
+          <p className="mt-3 max-w-[58ch] text-mute">
+            Recreación visual acelerada de una ejecución real. Los tiempos y costes corresponden al registro original{' '}
+            <span className="break-all font-mono text-[13px]">{RUN.id}</span>.
+          </p>
         </div>
-        <button type="button" className="btn" onClick={() => { if(t===END)setT(0); started.current=true; setPlaying(!playing); }}>
-          <span className="key">▶</span>{playing ? 'Pausar' : t === END ? 'Repetir ejecución' : 'Continuar'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn" onClick={toggle}>{playing ? 'Pausar' : t === END || t === 0 ? 'Reproducir' : 'Continuar'}</button>
+          <button type="button" className="btn btn-ghost" onClick={restart}>Reiniciar</button>
+        </div>
       </div>
 
-      <div className="mt-5 h-1.5 rounded-full bg-ink/10"><div className="h-full bg-go" style={{ width: `${(t / END) * 100}%` }} /></div>
+      <p className="mt-6 flex flex-wrap items-baseline justify-between gap-x-6 font-mono text-[13px] text-mute">
+        <span><b className="text-[26px] font-semibold tabular-nums text-ink">{t} s</b> de {END} s del registro</span>
+        <span>Velocidad ×{SPEED}</span>
+      </p>
+      <div role="progressbar" aria-label="Avance de la repetición" aria-valuemin={0} aria-valuemax={END} aria-valuenow={t} className="mt-2 h-1.5 bg-ink/10">
+        <div className="h-full bg-go" style={{ width: `${(t / END) * 100}%` }} />
+      </div>
 
       <ol className="mt-6 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {STAGES.map((s) => {
@@ -107,12 +134,14 @@ export default function AgentReplay() {
           ))}
         </div>
       </div>
-      {t === END && (
-        <p className="mt-4 text-mute">
-          Esta es la versión original. El mismo ticket con Opus solo: <b className="text-cyan">453 s y $0,40</b>. Tras optimizar los agentes, la tarea bajó a{' '}
-          <b className="text-go">176 s</b> de mediana. <a href="#lab" className="underline">Ver laboratorio</a>
+      <div className="mt-5 max-w-[72ch] text-mute">
+        <p>
+          <b className="text-ink">Una ejecución no es una mediana.</b> Estos {END} s son una sola ejecución en modo BALANCED. Las medianas del{' '}
+          <a href="#resultados" className="underline underline-offset-4">laboratorio</a> ({LAB.before} → {LAB.after} s) salen de tres ejecuciones por versión en
+          modo ECO, así que no se comparan directamente con esta.
         </p>
-      )}
+        <p className="mt-2">El mismo ticket con Opus solo, también una única ejecución: {SOLO.seconds} s y {usd(SOLO.cost)}.</p>
+      </div>
     </div>
   );
 }

@@ -3,6 +3,7 @@
 // experience, education y certifications están vacíos porque el CV no los recoge: cada bloque vacío se oculta y se
 // muestra solo cuando el propietario lo rellene aquí. No se inventan títulos, empresas ni fechas.
 import { CONTACT } from './contact';
+import { LAB } from './projects';
 
 export type Entry = { title: string; org: string; period: string; text?: string };
 
@@ -20,7 +21,7 @@ export const PROFILE = {
   capabilities: [
     ['Juegos de simulación', 'Diseño de sistemas, economía de recursos y azar con contexto: LIFE//SIM y Dota 2 Career Sim, jugables en el navegador.'],
     ['Equipos de agentes de IA', 'Roles fijos, contratos entre agentes y el ciclo /autodev que planifica, programa, prueba y evalúa cada cambio.'],
-    ['Evaluación y medición', 'Pruebas con corrector oculto y cambios medidos uno a uno: de 347 s a 176 s de mediana sin perder calidad.'],
+    ['Evaluación y medición', `Pruebas con corrector oculto y cambios medidos uno a uno: de ${LAB.before} s a ${LAB.after} s de mediana sin perder calidad.`],
     ['Experiencias interactivas', 'Este edificio: una escena 3D en tiempo real, con navegación por plantas y exploración en primera persona.'],
   ] as [string, string][],
   tools: ['TypeScript', 'JavaScript', 'Phaser 3', 'Vite', 'Next.js', 'three.js', 'Claude Code', 'Codex', 'Opus + Sonnet', 'Chrome DevTools'],
