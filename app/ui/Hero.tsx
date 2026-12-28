@@ -588,7 +588,7 @@ export default function Hero() {
         return o;
       };
       // Personajes (módulo people): mallas con esqueleto, tres niveles de detalle y vida ambiental propia.
-      const crowd = makePeople(THREE, mergeGeometries, anim, () => camera);
+      const crowd = makePeople(THREE, mergeGeometries, anim, () => camera, quality === 'low' ? 8 : 16);
       const { person, stride } = crowd;
       await pause();
 
@@ -1968,6 +1968,15 @@ export default function Hero() {
       const gpuSync = () => { const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1); };
       // Precarga en los ratos libres: compila los shaders y sube las texturas de lo que aún está oculto (interiores,
       // medallas, tapas…), en tandas. Abrir una planta por primera vez ya no congela la imagen.
+      // Los programas dependen del destino: sin él, compileAsync preparaba la variante con tone mapping y salida sRGB
+      // (la del lienzo), que nunca se usa, y el primer fotograma recompilaba todo de forma síncrona para el composer.
+      const compile = () => {
+        const prev = renderer.getRenderTarget();
+        renderer.setRenderTarget(composer.readBuffer);
+        const done = renderer.compileAsync(scene, camera);
+        renderer.setRenderTarget(prev);
+        return done;
+      };
       const warmUp = () => {
         const hidden: T.Object3D[] = [];
         scene.traverse((o) => {
@@ -1989,7 +1998,7 @@ export default function Hero() {
                 for (const v of Object.values(mat)) if (v?.isTexture && !v.isVideoTexture && !v.isRenderTargetTexture) renderer.initTexture(v);
             }),
           );
-          const done = renderer.compileAsync(scene, camera);
+          const done = compile();
           shown.forEach((o) => (o.visible = false));
           done.then(() => idle(() => batch(i + 30)));
         };
@@ -2120,6 +2129,7 @@ export default function Hero() {
           // Briznas 3D del césped (solar y bulevar): se colocan ya con todo el entorno construido.
           lawn = makeLawnBlades(THREE, renderer, scene, [-33.5, -37.5, 25.5, 75.5]);
           scene.add(lawn.mesh);
+          crowd.start();
           warmUp();
         }
         city.update(clock.elapsedTime + T0, rm ? 0 : dt);
@@ -2287,7 +2297,7 @@ export default function Hero() {
       };
       // Antes del primer fotograma: shaders compilados en paralelo (KHR_parallel_shader_compile) mientras las texturas
       // de lo visible suben a la GPU en tandas cortas. Sin esto, el primer render lo hacía todo en una tarea de 0,8-1,5 s.
-      const shaders = renderer.compileAsync(scene, camera).catch(() => {});
+      const shaders = compile().catch(() => {});
       const texs = new Set<T.Texture>();
       scene.traverseVisible((o) => {
         for (const m of [(o as T.Mesh).material ?? []].flat())

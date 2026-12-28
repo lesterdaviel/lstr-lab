@@ -82,6 +82,29 @@ export const CAST: Record<string, Look> = {
   'lab-res2': { sex: 'm', skin: SK[0], h: 1.04, build: 0.2, hair: 'shaved', hairCol: HC.auburn, beard: 'full', iris: IR.blue, smile: 0.3, face: 251, top: 'knit', topCol: '#5c6b4a', bottom: 'pleated', botCol: '#3b3a36', shoe: 'boot', shoeCol: '#3a2a20', acc: ['watch'], accCol: '#b9b4aa' },
 };
 
+// Personas de cerca: avatares escaneados de Microsoft Rocketbox (MIT), convertidos por scripts/people-glb.mjs al mismo
+// esqueleto de 17 huesos. Se descargan solo al acercarse la cámara; hasta entonces (y si fallan) se ve la malla propia.
+const AVATAR: Record<string, string> = {
+  host: 'bm06', visitor: 'bf01', walker1: 'm07', walker2: 'f09', walker3: 'm12', walker4: 'f17', courier: 'm17', crosser: 'f05',
+  sitter1: 'm03', sitter2: 'f14', cyclist1: 'm16', cyclist2: 'f08', talkA: 'f07', talkB: 'm08', lounger: 'm04',
+  'ls-front': 'f17', 'ls-view1': 'm20', 'ls-view2': 'f08', 'ls-dev1': 'm04', 'ls-dev2': 'f14',
+  'dt-analyst': 'm09', 'dt-p0': 'm10', 'dt-p1': 'f17r', 'dt-p2': 'm06', 'dt-p3': 'm17', 'dt-p4': 'f05', 'dt-rest': 'm10', 'dt-coach': 'm03',
+  'ai-eng1': 'f09', 'ai-eng2': 'm12', 'lab-lead': 'm07', 'lab-res1': 'bf01', 'lab-res2': 'm20',
+};
+// Colores de ropa y pelo de cada avatar, para que la malla lejana sea la misma persona. [prenda, torso, pantalón, pelo, piel]
+const DRESS: Record<string, [Top, string, string, string, string]> = {
+  bm06: ['shirt', '#e6e6e6', '#1c1c1f', '#2b211b', SK[1]], bf01: ['blazer', '#1d1d20', '#1c1c1f', '#17120f', SK[3]], m07: ['tech', '#3a3b38', '#3a4450', '#2a1f19', SK[1]],
+  f09: ['blazer', '#6d5f52', '#222124', '#4a3223', SK[1]], m12: ['tech', '#33435a', '#6d88a4', '#141316', SK[5]], f14: ['blazer', '#a89a84', '#2b2e33', '#2b1d16', SK[1]],
+  m17: ['hoodie', '#2f4f96', '#3a4450', '#141316', SK[4]], f05: ['blazer', '#d9b4ae', '#3f5468', '#1a1412', SK[1]], m03: ['blazer', '#4a4643', '#1f1f21', '#8f8b85', SK[0]],
+  f07: ['blazer', '#3b2620', '#69788a', '#2b1d16', SK[1]], m16: ['tee', '#4a6a94', '#7d97b0', '#b08a55', SK[0]], f08: ['tee', '#8d8d8d', '#5d7a98', '#2b1d16', SK[1]],
+  m08: ['shirt', '#9dbbe0', '#2c3140', '#2b211b', SK[1]], m04: ['tech', '#26292b', '#4b4034', '#1b1512', SK[3]], f17: ['tee', '#63c092', '#9cc0d4', '#b89a62', SK[0]],
+  f17r: ['tee', '#b32f33', '#9cc0d4', '#b89a62', SK[0]], m20: ['knit', '#3c2b26', '#333941', '#2b1d16', SK[1]], m09: ['tee', '#20242e', '#8296a6', '#1a1412', SK[1]],
+  m10: ['tech', '#8c2420', '#2c2c2e', '#141316', SK[2]], m06: ['tech', '#b52a2a', '#2f363d', '#3a271b', SK[0]],
+};
+for (const [id, a] of Object.entries(AVATAR)) {
+  const [top, topCol, botCol, hairCol, skin] = DRESS[a];
+  Object.assign(CAST[id], { top, topCol, botCol, hairCol, skin, sex: a[0] === 'f' || a[1] === 'f' ? 'f' : 'm' });
+}
 // w: influencia del IK (0 brazo relajado … 1 objetivo alcanzado), para entrar y salir de un gesto sin saltos.
 type Ik = { p: T.Vector3; kind: 'key' | 'mouse' | 'hold' | 'rest'; w?: number };
 export type Person = {
@@ -521,7 +544,41 @@ const torsoAt = (y: number, f: boolean) => {
 type Lv = 0 | 1 | 2;
 type Shade = { c: T.Color; m: V3 };
 
-export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => void)[], cam: () => T.Camera | null) {
+export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => void)[], cam: () => T.Camera | null, near0 = 16) {
+  // ---------- avatares bajo demanda ----------
+  type Av = { geo: T.BufferGeometry; mat: T.MeshStandardMaterial; piv: T.Vector3[] };
+  const avatars = new Map<string, Promise<Av>>();
+  const loadAvatar = (id: string) => {
+    let a = avatars.get(id);
+    if (!a)
+      avatars.set(id, (a = import('three/examples/jsm/loaders/GLTFLoader.js').then(async ({ GLTFLoader }) => {
+        const g = await new GLTFLoader().loadAsync(`/models/people/${id}.glb`);
+        let m: T.SkinnedMesh | undefined;
+        g.scene.traverse((o) => (o as T.SkinnedMesh).isSkinnedMesh && (m = o as T.SkinnedMesh));
+        const mat = m!.material as T.MeshStandardMaterial;
+        mat.shadowSide = THREE.DoubleSide;
+        mat.map!.anisotropy = 4;
+        return { geo: m!.geometry, mat, piv: m!.skeleton.boneInverses.map((b) => new THREE.Vector3().setFromMatrixPosition(b).negate()) };
+      })));
+    return a;
+  };
+  const upgrade = async (p: Person, order: T.Bone[]) => {
+    const { geo, mat: am, piv } = await loadAvatar(AVATAR[p.id]);
+    const s = p.s;
+    // El mismo esqueleto, con el ancho de hombros y caderas del avatar (el IK parte de estas posiciones).
+    p.arms.forEach((b, i) => (b.position.x = piv[5 + i * 3].x * s));
+    p.legs.forEach((b, i) => (b.position.x = piv[11 + i * 3].x * s));
+    const S = new THREE.Matrix4().makeScale(s, s, s);
+    const m = new THREE.SkinnedMesh(geo, am);
+    m.bind(new THREE.Skeleton(order, piv.map((v) => new THREE.Matrix4().makeTranslation(-v.x * s, -v.y * s, -v.z * s).multiply(S))), new THREE.Matrix4());
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5 * s, 0), 0.8 * s);
+    m.castShadow = m.receiveShadow = true;
+    const far = p.lod.levels[p.lod.levels.length - 1].object;
+    p.lod.levels.forEach((l) => l.object !== far && l.object.removeFromParent());
+    p.lod.levels.length = 0;
+    p.lod.addLevel(m, 0, 0.1);
+    p.lod.addLevel(far, near0 * 1.25, 0.1);
+  };
   const cache = new Map<string, T.Color>();
   const C = (hex: string) => {
     let c = cache.get(hex);
@@ -1413,6 +1470,7 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
       g, id, look, s, root: bones[0], spine: bones[1], chest: bones[2], head: bones[3], eyes: bones[4], arms, elbows, hands, legs, knees, feet, lod,
       st: { lean: 0, pitch: 0, yaw: 0, hp: 0, hy: 0, ik: [null, null], arms: true, seated: false, seed: hash(look.face, 3, 9) * 100, hi: 0, nod: 0, tilt: 0, wt: null },
     };
+    (p as Person & { up: () => void }).up = () => void upgrade(p, order).catch(() => {});
     (p as Person & { mkHi: () => void }).mkHi = () => {
       lod.levels[0].distance = 3.6;
       lod.addLevel(mk(0), 0, 0.15);
@@ -1675,6 +1733,7 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
   // ---------- vida: respiración, parpadeo, mirada, posturas, tecleo, ratón, ajustar auriculares ----------
   let last = 0;
   let frame = 0;
+  let live = false; // los avatares esperan a que la escena esté completa: no compiten con la primera imagen
   const wp = new THREE.Vector3();
   const cp = new THREE.Vector3();
   const ear = new THREE.Vector3();
@@ -1700,12 +1759,17 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
       // De lejos (nivel de detalle más bajo) basta con actualizar uno de cada tres fotogramas.
       if (p.lod.getCurrentLevel() === p.lod.levels.length - 1 && (frame + (k | 0)) % 3) continue;
       // nivel alto bajo demanda, cuando la cámara se acerca
-      if (c && !st.hi && budget > 0) {
+      if (c && !st.hi && budget > 0 && live) {
         p.g.getWorldPosition(wp);
-        if (wp.distanceTo(cp) < 4.2) {
-          (p as Person & { mkHi: () => void }).mkHi();
-          st.hi = 1;
-          budget--;
+        if (wp.distanceTo(cp) < near0) {
+          let vis = true;
+          for (let o: T.Object3D | null = p.g; o; o = o.parent) vis &&= o.visible;
+          if (vis) {
+            if (AVATAR[p.id]) (p as Person & { up: () => void }).up();
+            else (p as Person & { mkHi: () => void }).mkHi();
+            st.hi = 1;
+            budget--;
+          }
         }
       }
       const near = st.hi && p.lod.getCurrentLevel() === 0;
@@ -1794,7 +1858,7 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
     }
   });
 
-  return { person, stride, sit, stand, lookAt, reach, hold, duo, people };
+  return { person, stride, sit, stand, lookAt, reach, hold, duo, people, start: () => void (live = true) };
 }
 export type People = ReturnType<typeof makePeople>;
 
