@@ -13,7 +13,7 @@ import { DOTA_STATS } from '../data/dota-stats';
 import { PROFILE, positioning, type Entry } from '../data/profile';
 
 import ClassicControls from '../ui/ClassicControls';
-import { availability, role, ages, github as GH, ProjectBrief, projects, QuickLinks } from '../ui/Profile';
+import { Identity, ages, github as GH, ProjectBrief, projects, QuickLinks } from '../ui/Profile';
 
 const LIFESIM = [
   ['El mapa es la interfaz', 'Para estudiar vas al centro de estudios. Para cambiar de barrio bajas al metro y pagas el billete.'],
@@ -95,9 +95,9 @@ export default function Portfolio() {
         <div className="mx-auto max-w-[1240px]">
           <Logo className="h-[clamp(14px,1.25vw,18px)] w-auto" />
           <h1 className="mt-6 font-display text-[length:var(--text-hero)] font-bold leading-[0.94] tracking-[-0.035em]">Lester Gutiérrez</h1>
-          <p className="mt-5 font-mono text-[clamp(12px,1.1vw,14px)] font-medium uppercase tracking-[0.1em] text-[#ff8355]">{positioning}</p>
-          <p className="profile-line">{role} <span>{availability}</span></p>
+          <Identity />
           <QuickLinks/>
+          <p className="mt-10 font-mono text-[clamp(12px,1.1vw,14px)] font-medium uppercase tracking-[0.1em] text-[#ff8355]">{positioning}</p>
           <p className="original-intro">{PROFILE.headline}<br />Madrid, España · Fundador de LSTR LAB</p>
         </div>
       </header>
@@ -367,12 +367,9 @@ export default function Portfolio() {
           <div>
             <p className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-mute">Contacto</p>
             <p className="mt-2 font-display text-[clamp(28px,4vw,44px)] font-bold leading-none tracking-[-0.03em]">Lester Gutiérrez</p>
-            <p className="mt-3 max-w-[40ch] text-mute">{PROFILE.headline}</p>
-            <p className="profile-line">{availability}</p>
+            <Identity />
+            <p className="mt-8 max-w-[40ch] text-mute">{PROFILE.headline}</p>
             <p className="mt-2 font-mono text-[12px] uppercase tracking-[0.08em] text-mute">Madrid, España · Fundador de LSTR LAB</p>
-            <p className="mt-4 font-mono text-[14px]">
-              <a href={`mailto:${CONTACT.email}`} className="underline underline-offset-4 hover:text-[#ff8355]">{CONTACT.email}</a>
-            </p>
             <p className="mt-6 flex items-center gap-3 font-mono text-[12px] text-mute">
               <Logo className="h-3.5 w-auto text-ink" />
               <span aria-hidden className="h-3 w-px bg-edge" />

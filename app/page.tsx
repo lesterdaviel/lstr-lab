@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useState, type ComponentType } from 'react';
-import { QuickLinks, availability, role, projects } from './ui/Profile';
+import { Identity, QuickLinks, projects } from './ui/Profile';
 import { GameViewer } from './ui/Play';
 import Achievements from './ui/achievements/Achievements';
 import BusinessCard from './ui/BusinessCard';
@@ -34,7 +34,8 @@ export default function Home() {
   return <>
     <div className="building-view">
       <div className="overview">
-        <div><h1>Lester Gutiérrez</h1><p>{role} <span>{availability}</span></p></div>
+        <h1>Lester Gutiérrez</h1>
+        <Identity />
         <QuickLinks scene />
       </div>
       {Building ? <Building/> : <div className="boot-placeholder"><p role="status">Cargando el edificio · 0%</p><a href="/portfolio/">Modo ligero sin 3D</a></div>}

@@ -1,7 +1,20 @@
 import { CvLink } from './achievements/Achievements';
 
-export const availability = 'Busco empleo, proyectos freelance y colaboraciones · Madrid y remoto · Disponible desde ya · Idiomas: español e inglés.';
-export const role = 'Diseñador de sistemas y desarrollador de juegos de simulación y agentes de IA.';
+// Identidad profesional: un solo texto para el edificio, la cabecera del portfolio y el pie de contacto.
+export function Identity() {
+  return (
+    <div className="identity">
+      <p className="id-role">Diseñador de sistemas y desarrollador de juegos de simulación y agentes de IA.</p>
+      <div className="id-open">
+        <p className="id-seek">Busco empleo, proyectos freelance y colaboraciones.</p>
+        <p className="id-meta">
+          <span>Madrid y remoto · Disponibilidad inmediata</span>
+          <span>Español e inglés</span>
+        </p>
+      </div>
+    </div>
+  );
+}
 export const ages = '18–70 años';
 export const github = 'https://github.com/lesterdaviel';
 
