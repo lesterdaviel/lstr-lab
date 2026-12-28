@@ -1,0 +1,149 @@
+{
+ "seed": 20240101,
+ "file": "studio.f0da605989.json",
+ "bytes": 976169,
+ "counts": {
+  "products": 64,
+  "variants": 588,
+  "customers": 11522,
+  "orders": 23845,
+  "items": 40087,
+  "returns": 5007,
+  "moves": 46941,
+  "snapshots": 14700,
+  "campaigns": 19,
+  "spendRows": 4261,
+  "trafficRows": 5117,
+  "days": 731
+ },
+ "y24": {
+  "net": 1409691.3500000136,
+  "gross": 1626944.8500000155,
+  "gp": 885013.4400000215,
+  "margin": 0.627806533678463,
+  "units": 18530,
+  "orders": 10623,
+  "aov": 153.15304998588115,
+  "upt": 1.7443283441589006,
+  "retRate": 0.11964382083108473,
+  "conv": 0.01956627589048279,
+  "returningShare": 0.3254998246229393,
+  "turnover": 3.1085724825304935,
+  "sellThrough": 0.7162049435834394,
+  "stockU": 6239,
+  "stockV": 259467.18
+ },
+ "y25": {
+  "net": 1684126.3000000636,
+  "gross": 1963680.150000064,
+  "gp": 1032010.7700000686,
+  "margin": 0.6127870397843853,
+  "units": 22650,
+  "orders": 13222,
+  "aov": 148.51612085917893,
+  "upt": 1.7130540009075783,
+  "retRate": 0.1286534216335541,
+  "conv": 0.01771226547974534,
+  "returningShare": 0.43366733466933866,
+  "turnover": 2.3183064971485687,
+  "sellThrough": 0.7202656837341703,
+  "stockU": 7509,
+  "stockV": 337443.2
+ },
+ "insights": [
+  {
+   "kind": "Exceso de inventario",
+   "title": "22 referencias acumulan 112.870 € de stock inmovilizado",
+   "priority": "Alta"
+  },
+  {
+   "kind": "Campaña deficitaria",
+   "title": "6 campañas de 2025 no cubren su inversión con margen",
+   "priority": "Alta"
+  },
+  {
+   "kind": "Riesgo de rotura",
+   "title": "Technical Parka se agota mientras está a la venta",
+   "priority": "Alta"
+  },
+  {
+   "kind": "Caída de ventas",
+   "title": "La finalización de compra online cae en ago 25",
+   "priority": "Alta"
+  },
+  {
+   "kind": "Categoría en crecimiento",
+   "title": "Outerwear crece +36,4 % frente a +19,5 % del total",
+   "priority": "Media"
+  },
+  {
+   "kind": "Pérdida de margen",
+   "title": "Outerwear: el margen bruto baja −2,9 pp",
+   "priority": "Media"
+  },
+  {
+   "kind": "Devoluciones al alza",
+   "title": "Denim: las devoluciones suben +4,5 pp",
+   "priority": "Media"
+  },
+  {
+   "kind": "Baja retención",
+   "title": "Los clientes captados por TikTok Ads apenas repiten",
+   "priority": "Media"
+  },
+  {
+   "kind": "Devoluciones al alza",
+   "title": "Footwear: las devoluciones suben +3,0 pp",
+   "priority": "Media"
+  },
+  {
+   "kind": "Pérdida de margen",
+   "title": "Knitwear: el margen bruto baja −2,8 pp",
+   "priority": "Media"
+  },
+  {
+   "kind": "Baja retención",
+   "title": "Los clientes captados por Influencer apenas repiten",
+   "priority": "Media"
+  },
+  {
+   "kind": "Pérdida de margen",
+   "title": "Denim: el margen bruto baja −2,0 pp",
+   "priority": "Baja"
+  },
+  {
+   "kind": "Pérdida de margen",
+   "title": "T-shirts: la venta depende cada vez más del descuento",
+   "priority": "Baja"
+  }
+ ],
+ "customers": {
+  "n": 11324,
+  "rep180": 0.3531557825611091,
+  "anonShare": 0.1596886335944266
+ },
+ "deficit": [
+  "Prospección always-on 2025",
+  "Búsqueda genérica 2025",
+  "Lanzamiento SS25 en TikTok",
+  "Lanzamiento AW25 en TikTok",
+  "Linen Edit SS25",
+  "Técnico urbano AW25"
+ ],
+ "csv": {
+  "calendar.csv": 24084,
+  "customers.csv": 456162,
+  "data_dictionary.csv": 7561,
+  "inventory.csv": 325456,
+  "inventory_movements.csv": 1747687,
+  "marketing_campaigns.csv": 1950,
+  "marketing_spend.csv": 116409,
+  "orders.csv": 784658,
+  "order_items.csv": 1280491,
+  "products.csv": 7875,
+  "product_variants.csv": 19338,
+  "returns.csv": 254070,
+  "sales_channels.csv": 87,
+  "web_traffic.csv": 160326
+ }
+}

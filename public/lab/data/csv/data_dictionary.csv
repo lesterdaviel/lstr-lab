@@ -1,0 +1,92 @@
+table,entity,column,type,description,constraint
+sales_channels,SalesChannels,channel_id,INTEGER,Identificador del canal.,PRIMARY KEY
+sales_channels,SalesChannels,name,TEXT,Nombre del canal.,NOT NULL
+sales_channels,SalesChannels,type,TEXT,store (tienda física) u online.,NOT NULL
+calendar,Calendar,date,TEXT,Fecha (AAAA-MM-DD).,PRIMARY KEY
+calendar,Calendar,year,INTEGER,Año.,
+calendar,Calendar,quarter,INTEGER,Trimestre (1–4).,
+calendar,Calendar,month,INTEGER,Mes (1–12).,
+calendar,Calendar,iso_week,INTEGER,Semana ISO.,
+calendar,Calendar,weekday,INTEGER,Día de la semana (1 = lunes … 7 = domingo).,
+calendar,Calendar,is_weekend,INTEGER,1 si es sábado o domingo.,
+calendar,Calendar,commercial_event,TEXT,"Evento comercial (rebajas, Black Friday, Navidad, lanzamiento…) o vacío.",
+products,Products,product_id,INTEGER,Identificador del producto.,PRIMARY KEY
+products,Products,sku,TEXT,Código de referencia (LS-categoría-número).,NOT NULL UNIQUE
+products,Products,name,TEXT,Nombre comercial.,NOT NULL
+products,Products,category,TEXT,"Outerwear, Knitwear, Shirts, T-shirts, Trousers, Denim, Footwear o Accessories.",NOT NULL
+products,Products,collection,TEXT,"Essentials, SS24, AW24, SS25 o AW25.",NOT NULL
+products,Products,season,TEXT,"Permanente, Primavera-Verano u Otoño-Invierno.",NOT NULL
+products,Products,silhouette,TEXT,Silueta o patrón.,
+products,Products,material,TEXT,Material principal.,
+products,Products,theme,TEXT,Tema de colección.,
+products,Products,list_price,REAL,Precio de venta sin IVA (€).,NOT NULL CHECK (list_price > 0)
+products,Products,unit_cost,REAL,Coste unitario en destino (€).,NOT NULL CHECK (unit_cost > 0)
+products,Products,launch_date,TEXT,Fecha de lanzamiento.,NOT NULL
+products,Products,end_date,TEXT,Fin de temporada (vacío en continuidad).,
+product_variants,ProductVariants,variant_id,INTEGER,Identificador de la variante.,PRIMARY KEY
+product_variants,ProductVariants,product_id,INTEGER,Producto.,NOT NULL REFERENCES products(product_id)
+product_variants,ProductVariants,sku,TEXT,SKU de variante.,NOT NULL UNIQUE
+product_variants,ProductVariants,color,TEXT,Color.,NOT NULL
+product_variants,ProductVariants,size,TEXT,Talla.,NOT NULL
+customers,Customers,customer_id,INTEGER,Identificador del cliente.,PRIMARY KEY
+customers,Customers,signup_date,TEXT,Fecha de alta.,NOT NULL
+customers,Customers,acquisition_source,TEXT,"Origen de captación (store, meta, google, tiktok, email, influencer, organic, direct).",NOT NULL
+customers,Customers,acquisition_campaign_id,INTEGER,"Campaña de captación, si la hay.",REFERENCES marketing_campaigns(campaign_id)
+customers,Customers,city,TEXT,Ciudad.,
+customers,Customers,age_band,TEXT,Tramo de edad.,
+customers,Customers,newsletter_optin,INTEGER,1 si acepta comunicaciones.,
+orders,Orders,order_id,INTEGER,Identificador del pedido.,PRIMARY KEY
+orders,Orders,order_date,TEXT,Fecha del pedido.,NOT NULL REFERENCES calendar(date)
+orders,Orders,channel_id,INTEGER,Canal.,NOT NULL REFERENCES sales_channels(channel_id)
+orders,Orders,customer_id,INTEGER,Cliente (vacío si es un ticket de tienda sin identificar).,REFERENCES customers(customer_id)
+orders,Orders,traffic_source,TEXT,Fuente de la sesión de compra (último clic) o store.,NOT NULL
+orders,Orders,campaign_id,INTEGER,Campaña atribuida por último clic.,REFERENCES marketing_campaigns(campaign_id)
+orders,Orders,is_first_order,INTEGER,1 si es el primer pedido del cliente.,NOT NULL
+order_items,OrderItems,order_item_id,INTEGER,Identificador de la línea.,PRIMARY KEY
+order_items,OrderItems,order_id,INTEGER,Pedido.,NOT NULL REFERENCES orders(order_id)
+order_items,OrderItems,variant_id,INTEGER,Variante vendida.,NOT NULL REFERENCES product_variants(variant_id)
+order_items,OrderItems,quantity,INTEGER,Unidades.,NOT NULL CHECK (quantity > 0)
+order_items,OrderItems,unit_list_price,REAL,PVP unitario sin IVA.,NOT NULL
+order_items,OrderItems,discount_pct,INTEGER,Descuento aplicado (%).,NOT NULL CHECK (discount_pct BETWEEN 0 AND 90)
+order_items,OrderItems,net_amount,REAL,Importe cobrado de la línea (tras descuento).,NOT NULL CHECK (net_amount >= 0)
+order_items,OrderItems,cost_amount,REAL,Coste de la mercancía de la línea.,NOT NULL
+returns,Returns,return_id,INTEGER,Identificador.,PRIMARY KEY
+returns,Returns,order_item_id,INTEGER,Línea devuelta.,NOT NULL UNIQUE REFERENCES order_items(order_item_id)
+returns,Returns,order_id,INTEGER,Pedido original.,NOT NULL REFERENCES orders(order_id)
+returns,Returns,return_date,TEXT,Fecha de la devolución.,NOT NULL
+returns,Returns,quantity,INTEGER,Unidades devueltas.,NOT NULL
+returns,Returns,refund_amount,REAL,Importe reembolsado.,NOT NULL
+returns,Returns,reason,TEXT,Motivo declarado.,NOT NULL
+returns,Returns,restocked,INTEGER,1 si la unidad vuelve a stock vendible.,NOT NULL
+inventory,Inventory,snapshot_date,TEXT,Fecha de cierre.,NOT NULL
+inventory,Inventory,variant_id,INTEGER,Variante.,NOT NULL REFERENCES product_variants(variant_id)
+inventory,Inventory,units_on_hand,INTEGER,Unidades en almacén.,NOT NULL CHECK (units_on_hand >= 0)
+inventory,Inventory,value_at_cost,REAL,Valor a coste.,NOT NULL
+inventory_movements,InventoryMovements,movement_id,INTEGER,Identificador.,PRIMARY KEY
+inventory_movements,InventoryMovements,movement_date,TEXT,Fecha (la apertura figura el 2023-12-31).,NOT NULL
+inventory_movements,InventoryMovements,variant_id,INTEGER,Variante.,NOT NULL REFERENCES product_variants(variant_id)
+inventory_movements,InventoryMovements,movement_type,TEXT,"opening, receipt, sale o return.",NOT NULL
+inventory_movements,InventoryMovements,quantity,INTEGER,Unidades (negativas en ventas).,NOT NULL
+inventory_movements,InventoryMovements,reference,TEXT,"Pedido de compra, línea de venta o devolución.",NOT NULL
+marketing_campaigns,MarketingCampaigns,campaign_id,INTEGER,Identificador.,PRIMARY KEY
+marketing_campaigns,MarketingCampaigns,code,TEXT,Código.,NOT NULL UNIQUE
+marketing_campaigns,MarketingCampaigns,name,TEXT,Nombre.,NOT NULL
+marketing_campaigns,MarketingCampaigns,channel,TEXT,"Meta Ads, Google Ads, TikTok Ads, Email, Influencer u Orgánico.",NOT NULL
+marketing_campaigns,MarketingCampaigns,source,TEXT,Fuente de tráfico asociada.,NOT NULL
+marketing_campaigns,MarketingCampaigns,objective,TEXT,Objetivo.,
+marketing_campaigns,MarketingCampaigns,start_date,TEXT,Inicio.,NOT NULL
+marketing_campaigns,MarketingCampaigns,end_date,TEXT,Fin.,NOT NULL
+marketing_campaigns,MarketingCampaigns,budget,REAL,Presupuesto planificado.,NOT NULL
+marketing_campaigns,MarketingCampaigns,estimated_reach,INTEGER,Alcance estimado por el simulador (personas únicas); vacío si no aplica.,
+marketing_spend,MarketingSpend,campaign_id,INTEGER,Campaña.,NOT NULL REFERENCES marketing_campaigns(campaign_id)
+marketing_spend,MarketingSpend,date,TEXT,Fecha.,NOT NULL
+marketing_spend,MarketingSpend,spend,REAL,Inversión (€).,NOT NULL CHECK (spend >= 0)
+marketing_spend,MarketingSpend,impressions,INTEGER,Impresiones (envíos entregados en email).,NOT NULL
+marketing_spend,MarketingSpend,clicks,INTEGER,Clics.,NOT NULL
+web_traffic,WebTraffic,date,TEXT,Fecha.,NOT NULL
+web_traffic,WebTraffic,source,TEXT,Fuente de la sesión.,NOT NULL
+web_traffic,WebTraffic,sessions,INTEGER,Sesiones.,NOT NULL
+web_traffic,WebTraffic,product_views,INTEGER,Sesiones con vista de producto.,NOT NULL
+web_traffic,WebTraffic,add_to_cart,INTEGER,Sesiones con añadido al carrito.,NOT NULL
+web_traffic,WebTraffic,checkouts,INTEGER,Sesiones que inician la compra.,NOT NULL
+web_traffic,WebTraffic,purchases,INTEGER,Pedidos online completados (= pedidos de la tabla orders).,NOT NULL

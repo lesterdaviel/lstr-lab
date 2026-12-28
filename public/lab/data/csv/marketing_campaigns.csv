@@ -1,0 +1,20 @@
+campaign_id,code,name,channel,source,objective,start_date,end_date,budget,estimated_reach
+1,META-PROS-24,Prospección always-on 2024,Meta Ads,meta,Captación,2024-01-08,2024-12-31,30000,194024
+2,META-RET-24,Retargeting 2024,Meta Ads,meta,Conversión,2024-01-08,2024-12-31,9000,20808
+3,META-BF-24,Black Friday 2024,Meta Ads,meta,Conversión,2024-11-22,2024-12-02,4500,92728
+4,META-PROS-25,Prospección always-on 2025,Meta Ads,meta,Captación,2025-01-06,2025-12-31,36000,208010
+5,META-RET-25,Retargeting 2025,Meta Ads,meta,Conversión,2025-01-06,2025-12-31,11000,23012
+6,META-BF-25,Black Friday 2025,Meta Ads,meta,Conversión,2025-11-21,2025-12-01,5500,102212
+7,GADS-BRAND-24,Búsqueda de marca 2024,Google Ads,google,Conversión,2024-01-08,2024-12-31,6000,
+8,GADS-GEN-24,Búsqueda genérica 2024,Google Ads,google,Captación,2024-01-08,2024-12-31,14000,
+9,GADS-BRAND-25,Búsqueda de marca 2025,Google Ads,google,Conversión,2025-01-06,2025-12-31,7000,
+10,GADS-GEN-25,Búsqueda genérica 2025,Google Ads,google,Captación,2025-01-06,2025-12-31,16000,
+11,GADS-SHOP-25,Shopping 2025,Google Ads,google,Conversión,2025-03-03,2025-12-31,12000,
+12,TT-SS25,Lanzamiento SS25 en TikTok,TikTok Ads,tiktok,Captación,2025-02-17,2025-05-31,12000,316188
+13,TT-AW25,Lanzamiento AW25 en TikTok,TikTok Ads,tiktok,Captación,2025-09-01,2025-11-30,14000,337070
+14,INF-AW24,Creadores Madrid AW24,Influencer,influencer,Notoriedad,2024-09-10,2024-10-20,18000,153753
+15,INF-SS25,Linen Edit SS25,Influencer,influencer,Conversión,2025-04-01,2025-05-15,9000,114968
+16,INF-AW25,Técnico urbano AW25,Influencer,influencer,Conversión,2025-09-15,2025-10-31,9500,112968
+17,EMAIL-24,Newsletter y automatizaciones 2024,Email,email,Recurrencia,2024-01-01,2024-12-31,4200,11435
+18,EMAIL-25,Newsletter y automatizaciones 2025,Email,email,Recurrencia,2025-01-01,2025-12-31,4800,14137
+19,ORG,Orgánico: SEO y redes sociales propias,Orgánico,organic,Notoriedad,2024-01-01,2025-12-31,0,

@@ -1,0 +1,65 @@
+product_id,sku,name,category,collection,season,silhouette,material,theme,list_price,unit_cost,launch_date,end_date
+1,LS-OW-001,Relaxed Wool Overcoat,Outerwear,Essentials,Permanente,Relaxed,Wool,Quiet essentials,290,107.18,2024-01-01,
+2,LS-OW-002,Cotton Chore Jacket,Outerwear,Essentials,Permanente,Boxy,Cotton,Workwear,149,51.73,2024-01-01,
+3,LS-KN-001,Merino Crew Neck,Knitwear,Essentials,Permanente,Regular,Merino,Quiet essentials,89,29.9,2024-01-01,
+4,LS-KN-002,Lambswool Cardigan,Knitwear,Essentials,Permanente,Relaxed,Wool,Heritage knit,129,46.23,2024-01-01,
+5,LS-SH-001,Oxford Button-Down Shirt,Shirts,Essentials,Permanente,Regular,Cotton,Quiet essentials,79,25.66,2024-01-01,
+6,LS-SH-002,Poplin Overshirt,Shirts,Essentials,Permanente,Boxy,Cotton,Workwear,89,29.9,2024-01-01,
+7,LS-TS-001,Heavyweight Tee,T-shirts,Essentials,Permanente,Boxy,Organic cotton,Quiet essentials,39,11.79,2024-01-01,
+8,LS-TS-002,Fine Jersey Tee,T-shirts,Essentials,Permanente,Regular,Organic cotton,Quiet essentials,35,10.58,2024-01-01,
+9,LS-TS-003,Long Sleeve Tee,T-shirts,Essentials,Permanente,Regular,Organic cotton,Quiet essentials,45,14.11,2024-01-01,
+10,LS-TR-001,Pleated Wool Trousers,Trousers,Essentials,Permanente,Relaxed,Wool,Relaxed tailoring,129,47.68,2024-01-01,
+11,LS-TR-002,Cotton Twill Chinos,Trousers,Essentials,Permanente,Straight,Cotton,Quiet essentials,89,29.9,2024-01-01,
+12,LS-TR-003,Drawstring Trousers,Trousers,Essentials,Permanente,Relaxed,Cotton,Relaxed tailoring,85,28.56,2024-01-01,
+13,LS-DN-001,Straight Rigid Jean,Denim,Essentials,Permanente,Straight,Denim,Workwear,99,34.37,2024-01-01,
+14,LS-DN-002,Tapered Jean,Denim,Essentials,Permanente,Tapered,Denim,Quiet essentials,99,34.37,2024-01-01,
+15,LS-FW-001,Leather Sneaker,Footwear,Essentials,Permanente,Low profile,Leather,Quiet essentials,169,68.14,2024-01-01,
+16,LS-FW-002,Leather Derby,Footwear,Essentials,Permanente,Classic,Leather,Relaxed tailoring,189,78.32,2024-01-01,
+17,LS-AC-001,Leather Belt,Accessories,Essentials,Permanente,One size,Leather,Quiet essentials,59,19.82,2024-01-01,
+18,LS-AC-002,Wool Scarf,Accessories,Essentials,Permanente,One size,Wool,Heritage knit,69,23.96,2024-01-01,
+19,LS-AC-003,Canvas Tote,Accessories,Essentials,Permanente,One size,Cotton canvas,Workwear,39,11.36,2024-01-01,
+20,LS-AC-004,Merino Beanie,Accessories,Essentials,Permanente,One size,Merino,Heritage knit,39,11.79,2024-01-01,
+21,LS-AC-005,Cotton Socks 3-Pack,Accessories,Essentials,Permanente,One size,Cotton,Quiet essentials,25,7,2024-01-01,
+22,LS-AC-006,Leather Card Holder,Accessories,Essentials,Permanente,One size,Leather,Quiet essentials,45,14.62,2024-01-01,
+23,LS-SH-003,Linen Camp Collar Shirt,Shirts,SS24,Primavera-Verano,Relaxed,Linen,Summer linen,89,30.9,2024-02-19,2024-08-31
+24,LS-OW-003,Linen Blend Blazer,Outerwear,SS24,Primavera-Verano,Relaxed,Linen,Relaxed tailoring,219,85.85,2024-02-19,2024-08-31
+25,LS-TS-004,Pique Polo,T-shirts,SS24,Primavera-Verano,Regular,Cotton,Quiet essentials,69,22.41,2024-02-19,2024-08-31
+26,LS-TS-005,Striped Boxy Tee,T-shirts,SS24,Primavera-Verano,Boxy,Organic cotton,Summer linen,45,14.11,2024-02-19,2024-08-31
+27,LS-TR-004,Linen Drawstring Trousers,Trousers,SS24,Primavera-Verano,Wide,Linen,Summer linen,99,35.48,2024-02-19,2024-08-31
+28,LS-TR-005,Wide Cotton Chino,Trousers,SS24,Primavera-Verano,Wide,Cotton,Relaxed tailoring,95,32.98,2024-02-19,2024-08-31
+29,LS-DN-003,Light Wash Straight Jean,Denim,SS24,Primavera-Verano,Straight,Denim,Workwear,99,34.37,2024-02-19,2024-08-31
+30,LS-FW-003,Suede Loafer,Footwear,SS24,Primavera-Verano,Classic,Suede,Relaxed tailoring,179,74.18,2024-02-19,2024-08-31
+31,LS-FW-004,Canvas Sneaker,Footwear,SS24,Primavera-Verano,Low profile,Cotton canvas,Quiet essentials,99,37.7,2024-02-19,2024-08-31
+32,LS-AC-007,Cotton Bucket Hat,Accessories,SS24,Primavera-Verano,One size,Cotton,Workwear,39,11.79,2024-02-19,2024-08-31
+33,LS-OW-004,Technical Parka,Outerwear,AW24,Otoño-Invierno,Relaxed,Technical nylon,Technical,349,132.9,2024-09-02,2025-02-28
+34,LS-OW-005,Quilted Liner Jacket,Outerwear,AW24,Otoño-Invierno,Regular,Technical nylon,Technical,179,66.16,2024-09-02,2025-02-28
+35,LS-OW-006,Double-Face Wool Coat,Outerwear,AW24,Otoño-Invierno,Oversized,Wool,Relaxed tailoring,390,152.88,2024-09-02,2025-02-28
+36,LS-KN-003,Chunky Rib Sweater,Knitwear,AW24,Otoño-Invierno,Oversized,Wool,Heritage knit,149,55.07,2024-09-02,2025-02-28
+37,LS-KN-004,Cashmere Blend Knit Polo,Knitwear,AW24,Otoño-Invierno,Regular,Cashmere blend,Quiet essentials,169,68.14,2024-09-02,2025-02-28
+38,LS-SH-004,Flannel Overshirt,Shirts,AW24,Otoño-Invierno,Relaxed,Cotton flannel,Workwear,109,39.07,2024-09-02,2025-02-28
+39,LS-TR-006,Corduroy Trousers,Trousers,AW24,Otoño-Invierno,Wide,Cotton corduroy,Workwear,109,39.07,2024-09-02,2025-02-28
+40,LS-DN-004,Selvedge Straight Jean,Denim,AW24,Otoño-Invierno,Straight,Denim,Workwear,129,49.12,2024-09-02,2025-02-28
+41,LS-FW-005,Suede Chelsea Boot,Footwear,AW24,Otoño-Invierno,Classic,Suede,Relaxed tailoring,229,97.46,2024-09-02,2025-02-28
+42,LS-FW-006,Lug Sole Derby,Footwear,AW24,Otoño-Invierno,Chunky,Leather,Workwear,209,88.95,2024-09-02,2025-02-28
+43,LS-AC-008,Leather Gloves,Accessories,AW24,Otoño-Invierno,One size,Leather,Heritage knit,69,23.18,2024-09-02,2025-02-28
+44,LS-SH-005,Seersucker Shirt,Shirts,SS25,Primavera-Verano,Relaxed,Cotton,Summer linen,89,30.9,2025-02-17,2025-08-31
+45,LS-SH-006,Linen Overshirt,Shirts,SS25,Primavera-Verano,Boxy,Linen,Summer linen,109,39.07,2025-02-17,2025-08-31
+46,LS-KN-005,Knitted Cotton Polo,Knitwear,SS25,Primavera-Verano,Regular,Cotton,Quiet essentials,89,30.9,2025-02-17,2025-08-31
+47,LS-TS-006,Boxy Pocket Tee,T-shirts,SS25,Primavera-Verano,Boxy,Organic cotton,Quiet essentials,39,11.79,2025-02-17,2025-08-31
+48,LS-TR-007,Pleated Linen Trousers,Trousers,SS25,Primavera-Verano,Wide,Linen,Relaxed tailoring,119,43.98,2025-02-17,2025-08-31
+49,LS-DN-005,Wide Leg Jean,Denim,SS25,Primavera-Verano,Wide,Denim,Workwear,109,39.07,2025-02-17,2025-08-31
+50,LS-DN-006,Carpenter Jean,Denim,SS25,Primavera-Verano,Relaxed,Denim,Workwear,115,42.5,2025-02-17,2025-08-31
+51,LS-OW-007,Unstructured Cotton Blazer,Outerwear,SS25,Primavera-Verano,Relaxed,Cotton,Relaxed tailoring,199,75.78,2025-02-17,2025-08-31
+52,LS-OW-008,Lightweight Technical Jacket,Outerwear,SS25,Primavera-Verano,Regular,Technical nylon,Technical,189,69.85,2025-02-17,2025-08-31
+53,LS-FW-007,Leather Sandal,Footwear,SS25,Primavera-Verano,Flat,Leather,Summer linen,129,53.46,2025-02-17,2025-08-31
+54,LS-AC-009,Woven Leather Belt,Accessories,SS25,Primavera-Verano,One size,Leather,Summer linen,65,21.84,2025-02-17,2025-08-31
+55,LS-OW-009,Insulated Technical Parka,Outerwear,AW25,Otoño-Invierno,Relaxed,Technical nylon,Technical,369,140.52,2025-09-01,2026-02-28
+56,LS-OW-010,Wool Blend Bomber,Outerwear,AW25,Otoño-Invierno,Boxy,Wool,Relaxed tailoring,249,94.82,2025-09-01,2026-02-28
+57,LS-KN-006,Shetland Crew Neck,Knitwear,AW25,Otoño-Invierno,Regular,Wool,Heritage knit,119,42.65,2025-09-01,2026-02-28
+58,LS-KN-007,Cashmere Blend Cardigan,Knitwear,AW25,Otoño-Invierno,Relaxed,Cashmere blend,Quiet essentials,189,76.2,2025-09-01,2026-02-28
+59,LS-SH-007,Brushed Flannel Shirt,Shirts,AW25,Otoño-Invierno,Relaxed,Cotton flannel,Workwear,99,35.48,2025-09-01,2026-02-28
+60,LS-TR-008,Wool Wide Trousers,Trousers,AW25,Otoño-Invierno,Wide,Wool,Relaxed tailoring,139,51.37,2025-09-01,2026-02-28
+61,LS-DN-007,Black Rinse Straight Jean,Denim,AW25,Otoño-Invierno,Straight,Denim,Quiet essentials,109,39.07,2025-09-01,2026-02-28
+62,LS-FW-008,Shearling-Lined Boot,Footwear,AW25,Otoño-Invierno,Chunky,Suede,Heritage knit,239,101.72,2025-09-01,2026-02-28
+63,LS-AC-010,Waxed Cotton Cap,Accessories,AW25,Otoño-Invierno,One size,Waxed cotton,Workwear,45,14.11,2025-09-01,2026-02-28
+64,LS-AC-011,Cashmere Blend Scarf,Accessories,AW25,Otoño-Invierno,One size,Cashmere blend,Quiet essentials,99,36.59,2025-09-01,2026-02-28
