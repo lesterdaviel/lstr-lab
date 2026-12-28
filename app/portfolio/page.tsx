@@ -104,13 +104,15 @@ export default function Portfolio() {
 
       <main>
         <ClassicControls/>
-        <div className="evidence">
+        <section aria-label="Evidencias" className="evidence">
           <div>
             <p><b>2</b> juegos jugables</p>
-            <div><p><b>333</b> commits</p><p><b>~120.000</b> líneas de TypeScript</p><p><b>199</b> scripts de verificación</p>
-            <small>LIFE//SIM</small></div>
+            <div role="group" aria-label="Cifras del repositorio de LIFE//SIM, diciembre de 2026">
+              <small><strong>LIFE//SIM</strong> Cifras del repositorio · diciembre de 2026</small>
+              <p><b>333</b> commits</p><p><b>~120.000</b> líneas de TypeScript</p><p><b>199</b> scripts de verificación</p>
+            </div>
           </div>
-        </div>
+        </section>
         <nav id="proyectos" aria-label="Proyectos" className="directory">
           {[...projects, { id: 'retail', name: 'Fashion & BI' }].map((p,i)=><a key={p.id} href={'#'+p.id}><span>0{i+1}</span> {p.name}</a>)}
         </nav>
