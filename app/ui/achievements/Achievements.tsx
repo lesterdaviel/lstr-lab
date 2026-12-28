@@ -349,7 +349,7 @@ function Cinematic({ kind, close }: { kind: 'origin' | 'chosen'; close: () => vo
                   // Desde el portfolio clásico, la azotea se abre al volver al edificio.
                   if (location.pathname.startsWith('/portfolio')) {
                     sessionStorage.setItem('lstr:open', '5');
-                    location.assign('/');
+                    location.assign('/?modo=3d');
                   } else dispatchEvent(new CustomEvent('lesterlab:rooftop'));
                 }}
                 className="min-h-11 rounded-[3px] bg-[#e6c27a] px-5 text-[14px] font-medium text-[#111111] transition-colors duration-200 hover:bg-accent"
@@ -389,7 +389,7 @@ export function downloadCv() {
 export function CvLink({ className = '' }: { className?: string }) {
   return (
     <a href={CV_URL} download="Lester-Gutierrez-CV.pdf" onClick={() => void cvOk().then((ok) => ok && ach.flag('cv'))} className={className}>
-      Descargar CV (PDF) ↓
+      Descargar CV
     </a>
   );
 }

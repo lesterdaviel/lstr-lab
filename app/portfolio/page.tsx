@@ -12,10 +12,8 @@ import { CONTACT } from '../data/contact';
 import { DOTA_STATS } from '../data/dota-stats';
 import { PROFILE, positioning, type Entry } from '../data/profile';
 
-const GH = CONTACT.github;
-
-// Cifras de los repos (git, README, scripts/) y de claude-lab/results/baseline.md.
-const TICKER = ['Phaser 3', 'TypeScript', 'Vite', '199 scripts de verificación', '333 commits', 'Next.js', 'Claude Code', 'Codex', 'Opus + Sonnet', 'Chrome DevTools', '600 carreras simuladas', 'semilla determinista'];
+import ClassicControls from '../ui/ClassicControls';
+import { availability, role, ages, github as GH, ProjectBrief, projects, QuickLinks } from '../ui/Profile';
 
 const LIFESIM = [
   ['El mapa es la interfaz', 'Para estudiar vas al centro de estudios. Para cambiar de barrio bajas al metro y pagas el billete.'],
@@ -87,44 +85,35 @@ export default function Portfolio() {
   return (
     <>
       <a
-        href="/"
+        href="/?modo=3d"
         className="fixed left-3 top-3 z-40 inline-flex min-h-11 items-center rounded-[3px] bg-carbon px-4 text-[14px] font-medium text-bone shadow-[0_8px_24px_-12px_#000a] transition-colors duration-200 hover:bg-accent hover:text-carbon"
       >
-        ← Volver al edificio 3D
+        Ver edificio 3D
       </a>
 
-      <header className="px-[max(5vw,16px)] pb-[clamp(48px,7vw,96px)] pt-[clamp(96px,12vw,160px)]">
+      <header className="classic-head px-[max(5vw,16px)] pb-[clamp(48px,7vw,96px)] pt-[clamp(96px,12vw,160px)]">
         <div className="mx-auto max-w-[1240px]">
           <Logo className="h-[clamp(14px,1.25vw,18px)] w-auto" />
           <h1 className="mt-6 font-display text-[length:var(--text-hero)] font-bold leading-[0.94] tracking-[-0.035em]">Lester Gutiérrez</h1>
-          <p className="mt-5 font-mono text-[clamp(12px,1.1vw,14px)] font-medium uppercase tracking-[0.1em] text-accent-ink">{positioning}</p>
-          <p className="mt-6 max-w-[32ch] text-pretty font-display text-[clamp(20px,2.3vw,28px)] font-normal leading-[1.3] tracking-[-0.01em] text-ink/85">Diseño mundos virtuales, desarrollo videojuegos y exploro nuevas formas de crear con inteligencia artificial.</p>
-          <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[12.5px] uppercase tracking-[0.08em] text-mute">
-            <span>Madrid, España</span>
-            <span aria-hidden className="h-3 w-px bg-edge" />
-            <span>Fundador de LSTR LAB</span>
-          </p>
-          <nav aria-label="Proyectos" className="mt-8 flex flex-wrap gap-2 font-mono text-[13px]">
-            {[['#perfil', 'Perfil'], ['#lifesim', '01 · LIFE//SIM'], ['#dota', '02 · Dota 2 Career Sim'], ['#agentes', '03 · Agentes de IA'], ['#lab', '04 · Laboratorio'], ['#retail', '05 · Fashion & Business Intelligence'], ['#contacto', 'Contacto']].map(([h, t]) => (
-              <a key={h} href={h} className="inline-flex min-h-11 items-center rounded-[3px] border border-carbon/20 px-3 transition-colors duration-200 hover:border-accent hover:text-accent-ink">
-                {t}
-              </a>
-            ))}
-          </nav>
-          <div className="mt-6 flex flex-wrap gap-2">
-            <CvLink className="btn" />
-          </div>
+          <p className="mt-5 font-mono text-[clamp(12px,1.1vw,14px)] font-medium uppercase tracking-[0.1em] text-[#ff8355]">{positioning}</p>
+          <p className="profile-line">{role} <span>{availability}</span></p>
+          <QuickLinks/>
+          <p className="original-intro">{PROFILE.headline}<br />Madrid, España · Fundador de LSTR LAB</p>
         </div>
       </header>
 
       <main>
-        <div className="overflow-hidden border-y border-edge bg-deep py-4" aria-hidden>
-          <div className="marquee flex w-max gap-10 font-pixel text-[14px] text-mute">
-            {[...TICKER, ...TICKER].map((t, i) => (
-              <span key={i} className="flex items-center gap-10">{t}<span className="text-go">◆</span></span>
-            ))}
+        <ClassicControls/>
+        <div className="evidence">
+          <div>
+            <p><b>2</b> juegos jugables</p>
+            <div><p><b>333</b> commits</p><p><b>~120.000</b> líneas de TypeScript</p><p><b>199</b> scripts de verificación</p>
+            <small>LIFE//SIM</small></div>
           </div>
         </div>
+        <nav id="proyectos" aria-label="Proyectos" className="directory">
+          {[...projects, { id: 'retail', name: 'Fashion & BI' }].map((p,i)=><a key={p.id} href={'#'+p.id}><span>0{i+1}</span> {p.name}</a>)}
+        </nav>
 
         <section id="perfil" className={`${band} scroll-mt-4`}>
           <div className="mx-auto max-w-[1240px]">
@@ -168,8 +157,9 @@ export default function Portfolio() {
         <section id="lifesim" className={band}>
           <div className="mx-auto max-w-[1240px]">
             <Head n="1" tag="Simulador de vida · Phaser 3 · TypeScript" title="LIFE//SIM: una ciudad entera donde el mapa es el menú">
-              Un simulador de vida con vista cenital. Texturas, edificios y personajes se dibujan por código desde una paleta propia.
+              Un simulador de vida con vista cenital ({ages}). Texturas, edificios y personajes se dibujan por código desde una paleta propia.
             </Head>
+            <ProjectBrief index={0} />
 
             <div className="mt-12 grid items-start gap-10 lg:grid-cols-[1.35fr_1fr]">
               <figure className="reveal hud p-2">
@@ -177,7 +167,7 @@ export default function Portfolio() {
                   className="pixel aspect-video w-full bg-night"
                   src="/img/lifesim-noche.mp4"
                   poster="/img/lifesim-video-poster.png"
-                  autoPlay
+                  controls data-gameplay
                   muted
                   loop
                   playsInline
@@ -230,6 +220,7 @@ export default function Portfolio() {
             <Head n="2" tag="Simulador de carrera · JavaScript sin dependencias" title="Dota 2 Career Sim: de los 16 años a la retirada">
               Creas a un aspirante y lo llevas hasta el final: entrenas, compites, recibes ofertas, cambias de equipo y descubres qué legado dejaste. Ninguna trayectoria está garantizada.
             </Head>
+            <ProjectBrief index={1} />
 
             <div className="mt-14 grid grid-cols-2 gap-5 pb-6 md:grid-cols-4">
               {[['cover', 'Inicio de carrera'], ['profile', 'Identidad'], ['team', 'Tu equipo'], ['series', 'Series y torneos']].map(([f, c]) => (
@@ -285,6 +276,7 @@ export default function Portfolio() {
               Uno planifica sin tocar código, otro programa el cambio mínimo y un tercero lo audita contra criterios escritos antes de empezar. Si falla, vuelve
               al builder con una instrucción concreta, hasta dos rondas. Con /autodev el mismo ciclo funciona en cualquier proyecto.
             </Head>
+            <ProjectBrief index={2} />
             <div className="reveal mt-12">
               <AgentReplay />
             </div>
@@ -305,6 +297,7 @@ export default function Portfolio() {
               No me fío de la impresión: puse a prueba a mis propios agentes contra Opus trabajando solo, con fallos reales metidos en una copia de LIFE//SIM
               y un corrector oculto que revisa el resultado, no el camino.
             </Head>
+            <ProjectBrief index={3} />
 
             <dl className="mt-12 grid border-l border-t border-edge sm:grid-cols-2">
               {VERDICT.map(([q, a, d, good]) => (
@@ -316,7 +309,7 @@ export default function Portfolio() {
               ))}
             </dl>
 
-            <div className="mt-14 grid gap-12 lg:grid-cols-2">
+            <div id="resultados" className="mt-14 grid gap-12 lg:grid-cols-2">
               <div className="reveal space-y-4 text-lg text-mute">
                 <h3 className="text-2xl font-bold text-ink">Cómo los mejoré</h3>
                 <p>
@@ -369,15 +362,16 @@ export default function Portfolio() {
         </section>
       </main>
 
-      <footer id="contacto" aria-label="Contacto" className="scroll-mt-4 border-t border-edge px-[max(5vw,16px)] py-14">
+      <footer id="contacto" aria-label="Contacto" className="classic-foot scroll-mt-4 border-t border-edge px-[max(5vw,16px)] py-14">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-end justify-between gap-8">
           <div>
             <p className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-mute">Contacto</p>
             <p className="mt-2 font-display text-[clamp(28px,4vw,44px)] font-bold leading-none tracking-[-0.03em]">Lester Gutiérrez</p>
             <p className="mt-3 max-w-[40ch] text-mute">{PROFILE.headline}</p>
+            <p className="profile-line">{availability}</p>
             <p className="mt-2 font-mono text-[12px] uppercase tracking-[0.08em] text-mute">Madrid, España · Fundador de LSTR LAB</p>
             <p className="mt-4 font-mono text-[14px]">
-              <a href={`mailto:${CONTACT.email}`} className="underline decoration-edge underline-offset-4 hover:text-accent-ink">{CONTACT.email}</a>
+              <a href={`mailto:${CONTACT.email}`} className="underline underline-offset-4 hover:text-[#ff8355]">{CONTACT.email}</a>
             </p>
             <p className="mt-6 flex items-center gap-3 font-mono text-[12px] text-mute">
               <Logo className="h-3.5 w-auto text-ink" />

@@ -7,6 +7,7 @@ import { ach } from './achievements/store';
 import { useAch, downloadCv, openCollection } from './achievements/Achievements';
 import { ACHIEVEMENTS, RARITY } from './achievements/catalog';
 import { Medal } from './achievements/Medal';
+import { ages, ProjectBrief } from './Profile';
 import { AGENTS } from './agents';
 import { Logo } from './brand/Logo';
 import { makeMaterials } from './scene/materials';
@@ -70,7 +71,7 @@ const FLOORS: Floor[] = [
   {
     name: 'LIFE//SIM',
     kicker: 'Planta 01 · la ciudad',
-    text: 'Un simulador de vida con vista cenital: el mapa es el menú. Trabajas, coges el metro, compras y descansas en una ciudad que funciona sola.',
+    text: 'Un simulador de vida con vista cenital (' + ages + '): el mapa es el menú. Trabajas, coges el metro, compras y descansas en una ciudad que funciona sola.',
     status: 'Jugable en el navegador',
     tech: ['Phaser 3', 'TypeScript', 'Vite'],
     role: 'Proyecto propio: diseño el juego y el equipo de agentes de IA que lo programa. 333 commits y unas 120.000 líneas de TypeScript.',
@@ -130,7 +131,7 @@ const FLOORS: Floor[] = [
   {
     name: 'Agentes de IA',
     kicker: 'Planta 03 · el taller',
-    text: 'Seis agentes con roles fijos planifican, programan, prueban y evalúan cada cambio de LIFE//SIM. Los robots de esta planta son ellos.',
+    text: 'Agentes con roles fijos planifican, programan, prueban y evalúan cada cambio de LIFE//SIM. Los robots de esta planta son ellos.',
     status: 'En uso con /autodev, cuando lo pido',
     tech: ['Claude Code', 'Codex', 'Opus + Sonnet', 'Chrome DevTools'],
     role: 'Proyecto propio: los roles, los contratos entre agentes y el ciclo /autodev, que funciona en cualquier proyecto.',
@@ -156,7 +157,7 @@ const FLOORS: Floor[] = [
     name: 'Laboratorio',
     kicker: 'Planta 04 · el laboratorio',
     text: 'Aquí se mide si los agentes valen la pena: mismos tickets, corrector oculto y comparación contra Opus trabajando solo. Al fondo, la sala Fashion & Business Intelligence: una marca simulada de principio a fin y un informe con datos reales del sector.',
-    status: 'Medido en diciembre de 2026 · muestras pequeñas',
+    status: 'En investigación · medido en diciembre de 2026 · muestras pequeñas',
     tech: ['claude-lab', 'Corrector oculto', 'Opus', 'Sonnet'],
     role: 'Proyecto propio: diseño las pruebas y el corrector, y mido cada mejora una a una.',
     shots: [],
@@ -417,7 +418,8 @@ export default function Hero() {
   }, []);
 
   useEffect(() => {
-    document.fonts?.ready.then(() => setBoot((b) => b + 1));
+    let alive = true;
+    document.fonts.ready.then(() => {if(alive) setBoot((b) => b + 1)});
     document.documentElement.classList.add('stage');
     const sq = localStorage.getItem('lstr:q');
     if (isQ(sq)) setGq(sq);
@@ -426,7 +428,10 @@ export default function Hero() {
     moodRef.current = m;
     setMood(m);
     setMoodAuto(m !== saved);
-    return () => document.documentElement.classList.remove('stage');
+    return () => {
+      alive = false;
+      document.documentElement.classList.remove('stage');
+    };
   }, []);
 
   useEffect(() => {
@@ -436,6 +441,7 @@ export default function Hero() {
     (async () => {
       if (SECTIONS.includes(location.hash)) return location.replace(`/portfolio/${location.hash}`);
       const THREE = await import('three');
+      if (dead) return;
       setBoot((b) => b + 1);
       const [{ OrbitControls }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { mergeGeometries }, PassKit] = await Promise.all([
         import('three/examples/jsm/controls/OrbitControls.js'),
@@ -2255,7 +2261,8 @@ export default function Hero() {
             const hidden = phase !== 'interior' || presenting || tween !== null || v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05;
             el.style.transform = `translate(${((v.x + 1) / 2) * host.clientWidth}px, ${((1 - v.y) / 2) * host.clientHeight}px) translate(-50%, -50%)`;
             el.style.opacity = hidden ? '0' : '1';
-            el.style.pointerEvents = hidden ? 'none' : '';
+            el.tabIndex = hidden ? -1 : 0;
+              el.style.pointerEvents = hidden ? 'none' : '';
           });
       };
       performance.mark('lstr:scene-built');
@@ -2368,7 +2375,9 @@ export default function Hero() {
       await shaders;
       if (!dead) renderer.setAnimationLoop(tickFrame);
     })().catch((e) => {
-      if (e !== CANCEL) throw e;
+      if (e === CANCEL) return;
+      console.error(e);
+      if (!dead) setFailed(true); // la alternativa HTML ocupa el sitio del edificio
     });
     return () => {
       dead = true;
@@ -2492,7 +2501,7 @@ export default function Hero() {
   const pbtn = (primary: boolean) =>
     `inline-flex min-h-10 items-center whitespace-nowrap rounded-[3px] px-3.5 text-[14px] font-medium transition-colors duration-200 disabled:opacity-40 ${primary ? 'bg-accent text-carbon hover:bg-bone' : 'hover:bg-bone/12'}`;
   return (
-    <header ref={wrap} className={`fixed inset-0 h-[100dvh] w-full cursor-grab overflow-hidden bg-[linear-gradient(#3c4c7a_0%,#c98a68_55%,#544438_100%)] text-[#111111] active:cursor-grabbing`}>
+    <header data-immersive={fpOn || !!z || present} ref={wrap} className={`relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[linear-gradient(#3c4c7a_0%,#c98a68_55%,#544438_100%)] text-[#111111] active:cursor-grabbing`}>
       {VIEWS.map((fl, i) => (i === 5 && !chosen) || failed ? null : (
         <button
           key={fl.name}
@@ -2521,7 +2530,6 @@ export default function Hero() {
         </button>
       ))}
 
-      <h1 className="sr-only">Lester Gutiérrez · LSTR LAB</h1>
       <p className="sr-only">{`${positioning}. ${PROFILE.headline} ${PROFILE.place} · Fundador de LSTR LAB. Cada planta de este edificio es un proyecto.`}</p>
       {/* Interfaz mínima: marca arriba a la izquierda y el portfolio clásico arriba a la derecha. */}
       <div aria-hidden={present} className={`pointer-events-none absolute left-3 top-3 z-10 flex min-h-11 flex-col items-start justify-center rounded-[3px] bg-bone/85 px-3.5 py-1.5 backdrop-blur-sm transition-opacity duration-300 ${present ? 'opacity-0' : ''}`}>
@@ -2535,7 +2543,7 @@ export default function Hero() {
         )}
         {fpOn &&<span className="mt-1 font-mono text-[11.5px] font-medium uppercase tracking-[0.05em] text-carbon/80">{fpLvl}</span>}
       </div>
-      <div className="absolute right-3 top-3 z-20 flex gap-2">
+      <div className="absolute right-3 top-3 z-40 flex gap-2">
       {fpOn && (
         <button type="button" onClick={() => api.current?.fp(false)} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[3px] bg-bone/90 px-4 text-[14px] font-medium text-carbon shadow-[0_8px_24px_-12px_#000a] backdrop-blur-sm transition-colors duration-200 hover:bg-accent">
           <span className="max-sm:hidden">Salir de exploración</span>
@@ -2546,8 +2554,14 @@ export default function Hero() {
         href="/portfolio/#perfil"
         className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[3px] bg-carbon px-4 text-[14px] font-medium text-bone shadow-[0_8px_24px_-12px_#000a] transition-colors duration-200 hover:bg-accent hover:text-carbon"
       >
-        <span className="max-sm:hidden">Ver perfil profesional ↗</span>
-        <span className="sm:hidden">Perfil ↗</span>
+        {fpOn ? (
+          <>
+            <span className="max-sm:hidden">Ver perfil profesional ↗</span>
+            <span className="sm:hidden">Perfil ↗</span>
+          </>
+        ) : (
+          'Modo ligero sin 3D'
+        )}
       </a>
       </div>
 
@@ -2622,10 +2636,10 @@ export default function Hero() {
           <div className="overflow-y-auto overscroll-contain p-5">
             <p className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-mute">{z.kicker}</p>
             <h2 className="mt-1.5 text-[clamp(24px,2.1vw,32px)] font-bold leading-[1.05] tracking-[-0.025em]">{z.name}</h2>
-            <p className="mt-2.5 inline-flex items-center gap-2 rounded-[2px] border border-carbon/15 px-2 py-1 font-mono text-[11.5px] font-medium uppercase tracking-[0.04em] text-carbon/75">
+            {open < 4 ? <ProjectBrief index={open} compact/> : (<p className="mt-2.5 inline-flex items-center gap-2 rounded-[2px] border border-carbon/15 px-2 py-1 font-mono text-[11.5px] font-medium uppercase tracking-[0.04em] text-carbon/75">
               <span className="size-1.5 bg-accent" />
               {z.status}
-            </p>
+            </p>)}
 
             {focus && detail(focus, () => api.current?.unfocus())}
 
@@ -2647,7 +2661,7 @@ export default function Hero() {
                 </div>
               </>
             )}
-            {z.tech.length > 0 && (
+            {open >= 4 && z.tech.length > 0 && (
               <>
                 <h3 className="mt-5 text-[12px] font-semibold uppercase tracking-[0.12em] text-[#5a5c5f]">Tecnologías</h3>
                 <ul className="mt-2 flex flex-wrap gap-1.5">
@@ -3043,12 +3057,12 @@ export default function Hero() {
       >
         <div className="w-[min(60vw,340px)]">
           <Logo className="brand-boot-logo w-full text-carbon" />
-          <div className="mt-6 h-px bg-carbon/12">
-            <div className="h-px bg-accent transition-[width] duration-300 ease-out" style={{ width: `${Math.min(boot, 5) * 20}%` }} />
+          <div role="progressbar" aria-label="Carga del edificio" aria-valuenow={Math.min(boot,5)*20} className="mt-6 h-1 bg-carbon/12">
+            <div className="h-1 bg-accent transition-[width] duration-300 ease-out" style={{ width: `${Math.min(boot, 5) * 20}%` }} />
           </div>
-          <p className="mt-3 flex justify-between font-mono text-[11px] uppercase tracking-[0.08em] text-mute">
+          <p className="mt-3 flex items-center justify-between font-mono text-[13px] uppercase tracking-[0.08em] text-mute">
             <span>Cargando el edificio</span>
-            <span className="tabular-nums">{Math.min(boot, 5) * 20}%</span>
+            <span className="tabular-nums text-base font-semibold">{Math.min(boot, 5) * 20}%</span>
           </p>
           {/* Modo reclutador también durante la carga: el perfil no necesita el motor 3D. */}
           <a href="/portfolio/#perfil" className="pointer-events-auto mt-8 inline-flex min-h-11 items-center rounded-[3px] bg-carbon px-4 text-[14px] font-medium text-bone transition-colors duration-200 hover:bg-accent hover:text-carbon">

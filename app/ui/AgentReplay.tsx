@@ -33,7 +33,10 @@ export default function AgentReplay() {
 
   // Arranca sola la primera vez que se ve (salvo con "reducir movimiento").
   useEffect(() => {
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const motion = matchMedia('(prefers-reduced-motion: reduce)');
+    const stop = () => {if(motion.matches){started.current=true;setPlaying(false);setT(END)}};
+    if (motion.matches) return;
+    motion.addEventListener('change',stop);
     const io = new IntersectionObserver(([e]) => {
       if (e.isIntersecting && !started.current) {
         started.current = true;
@@ -42,7 +45,7 @@ export default function AgentReplay() {
       }
     }, { threshold: 0.4 });
     if (box.current) io.observe(box.current);
-    return () => io.disconnect();
+    return () => {io.disconnect();motion.removeEventListener('change',stop)};
   }, []);
 
   useEffect(() => {
@@ -61,14 +64,15 @@ export default function AgentReplay() {
   const shown = LOG.filter(([at]) => at <= t);
 
   return (
-    <div ref={box} className="hud p-5 md:p-8">
+    <div id="repeticion" ref={box} className="hud p-5 md:p-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <p className="font-pixel text-[12px] text-mute">Repetición real · tarea T1 · /autodev</p>
+          <p className="font-semibold text-lg">Repetición real · tarea T1 · 649 s · 1,43 $ · <time dateTime="2026-12-01">1 de diciembre de 2026</time></p>
+          <p className="mt-2 text-mute">Recreación visual acelerada del registro de /autodev. Los tiempos y el coste corresponden a esta ejecución individual.</p>
           <p className="mt-1 font-pixel text-[28px] text-cyan" aria-live="off">t = {t} s</p>
         </div>
-        <button type="button" className="btn" onClick={() => { setT(0); setPlaying(true); }} disabled={playing}>
-          <span className="key">▶</span>{t === END ? 'Repetir ejecución' : 'Ejecutando…'}
+        <button type="button" className="btn" onClick={() => { if(t===END)setT(0); started.current=true; setPlaying(!playing); }}>
+          <span className="key">▶</span>{playing ? 'Pausar' : t === END ? 'Repetir ejecución' : 'Continuar'}
         </button>
       </div>
 
@@ -94,8 +98,8 @@ export default function AgentReplay() {
         })}
       </ol>
 
-      <div className="mt-6 h-[220px] overflow-hidden rounded-xl border border-edge bg-night p-4 font-mono text-[13px] leading-relaxed" role="log" aria-label="Registro de la ejecución">
-        <div className="flex h-full flex-col justify-end">
+      <div className="mt-6 min-h-[220px] overflow-hidden rounded-xl border border-edge bg-night p-4 font-mono text-[13px] leading-relaxed" role="log" aria-live="off" aria-label="Registro de la ejecución">
+        <div className="flex min-h-[188px] flex-col justify-end">
           {shown.slice(-9).map(([at, msg, k]) => (
             <p key={at} className={k === 'pass' ? 'text-pass' : k === 'warn' ? 'font-semibold text-ink' : 'text-mute'}>
               <span className="text-cyan">{String(at).padStart(3, '0')}s</span> {msg}
@@ -106,7 +110,7 @@ export default function AgentReplay() {
       {t === END && (
         <p className="mt-4 text-mute">
           Esta es la versión original. El mismo ticket con Opus solo: <b className="text-cyan">453 s y $0,40</b>. Tras optimizar los agentes, la tarea bajó a{' '}
-          <b className="text-go">176 s</b> de mediana. Lo cuento en el laboratorio <a href="#lab" className="underline">↓</a>
+          <b className="text-go">176 s</b> de mediana. <a href="#lab" className="underline">Ver laboratorio</a>
         </p>
       )}
     </div>
