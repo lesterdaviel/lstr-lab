@@ -1,5 +1,5 @@
 .building-view{position:fixed;inset:0;display:flex;flex-direction:column;height:100dvh;background:#111}
-.overview,.classic-head,.classic-foot,.boot-placeholder{background:#111;color:#f2f0ea}
+.overview,.classic-head,.classic-foot{background:#111;color:#f2f0ea}
 .building-view:has([data-immersive=true]) .overview{display:none}
 .overview{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;align-items:center;gap:.3rem clamp(1.25rem,2.4vw,2.75rem);padding:1rem clamp(1.25rem,2.4vw,3rem);border-bottom:1px solid #ffffff20}
 .overview h1{font-size:clamp(1.25rem,1.8vw,1.7rem);font-weight:700;line-height:1.1;white-space:nowrap}
@@ -21,8 +21,7 @@
 .quick a,.classic-foot .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 1.1rem;border:1px solid #686863;color:#f2f0ea;background:transparent;font-size:1rem;font-weight:600;white-space:nowrap;border-radius:3px}
 .quick a:first-child{background:#f2f0ea;color:#111;border-color:#f2f0ea}
 .quick a:hover,.classic-foot .btn:hover{border-color:#ff642d;color:#111;background:#ff642d}
-.boot-placeholder{flex:1;display:grid;place-content:center;gap:1.2rem;text-align:center}
-.boot-placeholder a,.facts a{text-decoration:underline;text-underline-offset:.25em}
+.facts a{text-decoration:underline;text-underline-offset:.25em}
 .classic-head .quick{margin-top:1.75rem}
 .classic-foot .text-ink{color:#f2f0ea}
 .classic-foot .text-mute,.original-intro{color:#c3c1bb}
@@ -59,7 +58,7 @@
 .compact .facts>div+div{margin-top:.5rem}
 .compact .facts dt{margin-bottom:.05rem;font-size:.75rem}
 .compact .f-links dd{margin-top:0;column-gap:.9rem}
-.compact .facts a{min-height:40px}
+.compact .facts a{min-height:44px}
 .compact .notes{display:block;margin-top:.9rem;font-size:.94rem}
 .compact .notes>div+div{margin-top:.75rem}
 .compact .notes dt{margin-bottom:.1rem}
@@ -101,6 +100,11 @@
 #repeticion li{overflow-wrap:anywhere;min-width:0}
 .classic-foot{padding-bottom:4rem}
 }
+/* Pantallas bajas de móvil: el edificio necesita sitio; la disponibilidad completa está a un toque, en el portfolio. */
+@media(max-width:760px) and (max-height:740px){.overview .id-open{display:none}.overview .quick{margin-top:.55rem}}
+.skip{position:absolute;left:12px;top:12px;z-index:60;padding:.8rem 1.1rem;background:#f2f0ea;color:#111;font-weight:600;transform:translateY(-200%)}
+.skip:focus{transform:none}
+.no3d{background:#e6e3dc;border-bottom:1px solid #1113;padding:.9rem max(5vw,16px)}
 @media(max-height:520px){.overview .identity{display:none}.overview{display:flex;max-height:none;padding:.35rem .7rem}.overview .quick{display:flex;max-width:none;margin:0}.overview h1{margin:0}}
 @media(prefers-reduced-motion: reduce){
 *,*::after,*::before{transition-duration:0s!important;animation:none!important;scroll-behavior:auto!important}

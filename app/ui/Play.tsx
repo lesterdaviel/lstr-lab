@@ -30,6 +30,17 @@ export function GameViewer() {
     return () => window.removeEventListener('play', open);
   }, []);
 
+  // Dentro del juego, Escape es suyo (menús, mapa). Dos pulsaciones seguidas salen del visor: sin esto, quien navega con
+  // teclado quedaba atrapado en el juego. Los juegos se sirven desde el propio sitio, así que se puede escuchar su ventana.
+  const escTwice = (e: React.SyntheticEvent<HTMLIFrameElement>) => {
+    let last = 0;
+    e.currentTarget.contentWindow?.addEventListener('keydown', (k) => {
+      if (k.key !== 'Escape' || k.repeat) return;
+      if (k.timeStamp - last < 700) ref.current?.close();
+      last = k.timeStamp;
+    }, true);
+  };
+
   return (
     <dialog
       ref={ref}
@@ -42,16 +53,16 @@ export function GameViewer() {
           <p className="font-pixel text-sm">{game?.title}</p>
           <div className="flex items-center gap-2">
             {game && (
-              <a href={game.src} target="_blank" rel="noreferrer" className="px-3 py-2 text-sm text-mute hover:text-ink">
+              <a href={game.src} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center px-3 text-sm text-mute hover:text-ink">
                 Abrir en pestaña ↗
               </a>
             )}
-            <button type="button" onClick={() => ref.current?.close()} className="min-h-11 px-3 text-sm font-semibold">
-              <span className="key mr-2">Esc</span>Cerrar
+            <button type="button" aria-label="Cerrar el juego (Escape dos veces)" onClick={() => ref.current?.close()} className="min-h-11 whitespace-nowrap px-3 text-sm font-semibold">
+              <span className="key mr-2 max-sm:hidden">Esc ×2</span>Cerrar
             </button>
           </div>
         </div>
-        {game && <iframe src={game.src} title={game.title} className="w-full flex-1 border-0" allow="fullscreen; autoplay" />}
+        {game && <iframe onLoad={escTwice} src={game.src} title={game.title} className="w-full flex-1 border-0" allow="fullscreen; autoplay" />}
       </div>
     </dialog>
   );

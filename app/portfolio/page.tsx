@@ -85,12 +85,15 @@ export const metadata: Metadata = { title: 'Portfolio · Lester Gutiérrez — L
 export default function Portfolio() {
   return (
     <>
+      <a href="#contenido" className="skip">Saltar al contenido</a>
+      <nav aria-label="Cambiar de modo">
       <a
         href="/?modo=3d"
         className="fixed left-3 top-3 z-40 inline-flex min-h-11 items-center rounded-[3px] bg-carbon px-4 text-[14px] font-medium text-bone shadow-[0_8px_24px_-12px_#000a] transition-colors duration-200 hover:bg-accent hover:text-carbon"
       >
         Ver edificio 3D
       </a>
+      </nav>
 
       <header className="classic-head px-[max(5vw,16px)] pb-[clamp(48px,7vw,96px)] pt-[clamp(96px,12vw,160px)]">
         <div className="mx-auto max-w-[1240px]">
@@ -103,7 +106,7 @@ export default function Portfolio() {
         </div>
       </header>
 
-      <main>
+      <main id="contenido" tabIndex={-1}>
         <ClassicControls/>
         <section aria-label="Evidencias" className="evidence">
           <div>

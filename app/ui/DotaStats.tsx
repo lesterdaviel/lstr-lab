@@ -10,7 +10,7 @@ export default function DotaStats({ compact = false }: { compact?: boolean }) {
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-white/10 pb-3">
         <p className="font-display text-[clamp(15px,1.6vw,18px)] font-bold uppercase leading-tight tracking-[0.04em]">
           {S.title}
-          <span className="block text-[#e0435a]">{S.subtitle}</span>
+          <span className="block text-[#ea5a70]">{S.subtitle}</span>
         </p>
         <p className="font-mono text-[11px] uppercase tracking-[0.1em] text-white/55">
           {S.source} · {S.dateShort}

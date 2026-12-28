@@ -63,7 +63,7 @@ export default function Achievements() {
         type="button"
         onClick={() => openCollection()}
         aria-label={`Logros ${count}/${TOTAL}`}
-        className="ach-top fixed right-3 top-3 z-40 flex items-center gap-2 rounded-[3px] border border-white/12 bg-[#15171c]/72 py-1.5 pl-2 pr-3 text-[12.5px] font-semibold text-[#e9e4da] shadow-[0_8px_24px_-10px_#000c] backdrop-blur-md transition-[background,right,transform] duration-300 hover:bg-[#15171c]/88 active:scale-[0.97]"
+        className="ach-top fixed right-3 top-3 z-40 flex min-h-11 items-center gap-2 rounded-[3px] border border-white/12 bg-[#15171c]/72 py-1.5 pl-2 pr-3 text-[12.5px] font-semibold text-[#e9e4da] shadow-[0_8px_24px_-10px_#000c] backdrop-blur-md transition-[background,right,transform] duration-300 hover:bg-[#15171c]/88 active:scale-[0.97]"
       >
         <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="#f2c14e" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
           {ICONS.trophy}

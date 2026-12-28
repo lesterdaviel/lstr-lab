@@ -8,6 +8,7 @@ import { useAch, downloadCv, openCollection } from './achievements/Achievements'
 import { ACHIEVEMENTS, RARITY } from './achievements/catalog';
 import { Medal } from './achievements/Medal';
 import { ProjectBrief } from './Profile';
+import { boot } from '../lib/boot';
 import { DISCARDED, GITHUB as GH, LAB, LIFESIM, project } from '../data/projects';
 import { AGENTS } from './agents';
 import { Logo } from './brand/Logo';
@@ -345,7 +346,10 @@ export default function Hero() {
   const [open, setOpen] = useState(-1);
   const [hover, setHover] = useState(-1);
   const [failed, setFailed] = useState(false);
-  const [boot, setBoot] = useState(0); // pasos de carga reales completados: fuentes, three, módulos, escena y primer fotograma
+  const [ready, setReady] = useState(false); // primer fotograma dibujado (el progreso detallado vive en lib/boot)
+  useEffect(() => {
+    if (failed) boot.fail();
+  }, [failed]);
   const [gen, setGen] = useState(0); // sube al recuperar el contexto WebGL: la escena se reconstruye entera
   const [focus, setFocus] = useState<Spot | null>(null);
   const focusRef = useRef(focus);
@@ -419,8 +423,6 @@ export default function Hero() {
   }, []);
 
   useEffect(() => {
-    let alive = true;
-    document.fonts.ready.then(() => {if(alive) setBoot((b) => b + 1)});
     document.documentElement.classList.add('stage');
     const sq = localStorage.getItem('lstr:q');
     if (isQ(sq)) setGq(sq);
@@ -430,7 +432,6 @@ export default function Hero() {
     setMood(m);
     setMoodAuto(m !== saved);
     return () => {
-      alive = false;
       document.documentElement.classList.remove('stage');
     };
   }, []);
@@ -441,23 +442,25 @@ export default function Hero() {
     const CANCEL = new Error('cancel');
     (async () => {
       if (SECTIONS.includes(location.hash)) return location.replace(`/portfolio/${location.hash}`);
-      const THREE = await import('three');
+      // Progreso de los módulos: este archivo ya ha llegado; quedan three.js y sus diez complementos.
+      let got = 1;
+      const load = <X,>(p: Promise<X>) => p.then((m) => (boot.set('modules', ++got / 12), m));
+      boot.set('modules', got / 12);
+      const THREE = await load(import('three'));
       if (dead) return;
-      setBoot((b) => b + 1);
       const [{ OrbitControls }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { mergeGeometries }, PassKit] = await Promise.all([
-        import('three/examples/jsm/controls/OrbitControls.js'),
-        import('three/examples/jsm/geometries/RoundedBoxGeometry.js'),
-        import('three/examples/jsm/postprocessing/EffectComposer.js'),
-        import('three/examples/jsm/postprocessing/RenderPass.js'),
-        import('three/examples/jsm/postprocessing/GTAOPass.js'),
-        import('three/examples/jsm/postprocessing/UnrealBloomPass.js'),
-        import('three/examples/jsm/postprocessing/OutputPass.js'),
-        import('three/examples/jsm/postprocessing/ShaderPass.js'),
-        import('three/examples/jsm/utils/BufferGeometryUtils.js'),
-        import('three/examples/jsm/postprocessing/Pass.js'),
+        load(import('three/examples/jsm/controls/OrbitControls.js')),
+        load(import('three/examples/jsm/geometries/RoundedBoxGeometry.js')),
+        load(import('three/examples/jsm/postprocessing/EffectComposer.js')),
+        load(import('three/examples/jsm/postprocessing/RenderPass.js')),
+        load(import('three/examples/jsm/postprocessing/GTAOPass.js')),
+        load(import('three/examples/jsm/postprocessing/UnrealBloomPass.js')),
+        load(import('three/examples/jsm/postprocessing/OutputPass.js')),
+        load(import('three/examples/jsm/postprocessing/ShaderPass.js')),
+        load(import('three/examples/jsm/utils/BufferGeometryUtils.js')),
+        load(import('three/examples/jsm/postprocessing/Pass.js')),
       ]);
       if (dead) return;
-      setBoot((b) => b + 1);
       const host = wrap.current!;
       let renderer: T.WebGLRenderer;
       try {
@@ -498,7 +501,11 @@ export default function Hero() {
       renderer.domElement.addEventListener('webglcontextrestored', onRestored);
       // La escena se construye por fases que devuelven el hilo al navegador entre una y otra: la interfaz, los enlaces y
       // el teclado responden desde el primer momento (antes era una sola tarea de ~1,7 s que congelaba la página).
+      // Cada pausa cierra una etapa de construcción (10 aquí y 6 en el análisis de la fusión estática): es el avance real.
+      const STAGES = 16;
+      let stage = 0;
       const pause = async () => {
+        boot.set('scene', Math.min(0.98, ++stage / STAGES));
         await new Promise<void>((r) => setTimeout(r, 0));
         if (!dead) return;
         renderer.dispose();
@@ -1994,7 +2001,7 @@ export default function Hero() {
         },
       };
       const ease = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
-      setBoot((b) => b + 1);
+      boot.set('scene', 1);
       let first = true;
       let cityDone = false;
       // Banco de pruebas (solo ?achdev): mide el coste real de cada fotograma sincronizando con la GPU.
@@ -2232,7 +2239,8 @@ export default function Hero() {
           performance.mark('lstr:first-frame');
           track('scene_ready', { ms: Math.round(performance.now()), quality });
           first = false;
-          setBoot((b) => b + 1);
+          boot.set('frame', 1);
+          setReady(true);
         }
 
         // Rótulos HTML a la derecha de cada planta, como un directorio de oficinas (recepción, a la izquierda).
@@ -2362,6 +2370,8 @@ export default function Hero() {
       // Antes del primer fotograma: shaders compilados en paralelo (KHR_parallel_shader_compile) mientras las texturas
       // de lo visible suben a la GPU en tandas cortas. Sin esto, el primer render lo hacía todo en una tarea de 0,8-1,5 s.
       const shaders = Promise.all([compile().catch(() => {}), compilePost()]);
+      const progs = renderer.info.programs as unknown as { isReady: () => boolean }[];
+      const linked = setInterval(() => boot.set('shaders', progs.filter((p) => p.isReady()).length / Math.max(1, progs.length)), 60);
       const texs = new Set<T.Texture>();
       scene.traverseVisible((o) => {
         for (const m of [(o as T.Mesh).material ?? []].flat())
@@ -2369,11 +2379,15 @@ export default function Hero() {
       });
       let nt = 0;
       for (const t of texs) {
-        if (dead) return;
+        if (dead) return clearInterval(linked);
         renderer.initTexture(t);
+        boot.set('textures', nt / texs.size);
         if (++nt % 6 === 0) await new Promise<void>((r) => setTimeout(r, 0));
       }
+      boot.set('textures', 1);
       await shaders;
+      clearInterval(linked);
+      boot.set('shaders', 1);
       if (!dead) renderer.setAnimationLoop(tickFrame);
     })().catch((e) => {
       if (e === CANCEL) return;
@@ -2477,6 +2491,23 @@ export default function Hero() {
       )}
     </section>
   );
+  // Con teclado, el foco acompaña: al abrir una planta va a su título y al volver, a su rótulo. Con ratón o dedo no se mueve.
+  const title = useRef<HTMLHeadingElement>(null);
+  const kbd = useRef(false);
+  const lastOpen = useRef(-1);
+  useEffect(() => {
+    const on = (e: Event) => (kbd.current = e.type === 'keydown');
+    addEventListener('keydown', on, true);
+    addEventListener('pointerdown', on, true);
+    return () => {
+      removeEventListener('keydown', on, true);
+      removeEventListener('pointerdown', on, true);
+    };
+  }, []);
+  useEffect(() => {
+    if (kbd.current && !fpOn) (open >= 0 ? title.current : labels.current[lastOpen.current])?.focus({ preventScroll: true });
+    if (open >= 0) lastOpen.current = open;
+  }, [open, fpOn]);
   // Joystick táctil: dirección normalizada; empujado hasta el borde, corre.
   const joy = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -2500,9 +2531,9 @@ export default function Hero() {
   const btn = (primary: boolean) =>
     `inline-flex min-h-11 items-center rounded-[3px] px-5 text-[15px] font-medium transition-colors duration-200 ${primary ? 'bg-carbon text-bone hover:bg-accent hover:text-carbon' : 'border border-carbon/25 hover:border-accent hover:text-accent-ink'}`;
   const pbtn = (primary: boolean) =>
-    `inline-flex min-h-10 items-center whitespace-nowrap rounded-[3px] px-3.5 text-[14px] font-medium transition-colors duration-200 disabled:opacity-40 ${primary ? 'bg-accent text-carbon hover:bg-bone' : 'hover:bg-bone/12'}`;
+    `inline-flex min-h-11 items-center whitespace-nowrap rounded-[3px] px-3.5 text-[14px] font-medium transition-colors duration-200 disabled:opacity-40 ${primary ? 'bg-accent text-carbon hover:bg-bone' : 'hover:bg-bone/12'}`;
   return (
-    <header data-immersive={fpOn || !!z || present} ref={wrap} className={`relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[linear-gradient(#3c4c7a_0%,#c98a68_55%,#544438_100%)] text-[#111111] active:cursor-grabbing`}>
+    <section aria-label="Edificio 3D" data-immersive={fpOn || !!z || present} ref={wrap} className={`relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[linear-gradient(#3c4c7a_0%,#c98a68_55%,#544438_100%)] text-[#111111] active:cursor-grabbing`}>
       {VIEWS.map((fl, i) => (i === 5 && !chosen) || failed ? null : (
         <button
           key={fl.name}
@@ -2516,7 +2547,7 @@ export default function Hero() {
           onMouseLeave={() => api.current?.hover(-1)}
           onFocus={() => api.current?.hover(i)}
           onBlur={() => api.current?.hover(-1)}
-          className={`group absolute left-0 top-0 flex items-center gap-2 whitespace-nowrap py-[5px] pl-2 pr-2.5 text-[12.5px] font-medium uppercase tracking-[0.07em] transition-[background-color,color] duration-200 ease-out ${
+          className={`group absolute left-0 top-0 flex items-center gap-2 before:absolute before:inset-x-0 before:-inset-y-[9px] before:content-[''] whitespace-nowrap py-[5px] pl-2 pr-2.5 text-[12.5px] font-medium uppercase tracking-[0.07em] transition-[background-color,color] duration-200 ease-out ${
             hover === i ? 'bg-carbon text-bone' : 'bg-bone/90 text-carbon backdrop-blur-sm'
           }`}
           style={{ opacity: 0 }}
@@ -2599,7 +2630,7 @@ export default function Hero() {
         ))}
 
       {z && !present && (
-        <aside
+        <section
           data-edge-bound
           aria-label={`Proyecto: ${z.name}`}
           className={`absolute flex flex-col bg-hud/95 shadow-[0_12px_40px_#11111130] ring-1 ring-carbon/10 backdrop-blur transition-[opacity,transform] duration-500 starting:opacity-0 ${
@@ -2609,7 +2640,7 @@ export default function Hero() {
           }`}
         >
           <div className="flex items-center gap-1 border-b border-[#111111]/10 p-2">
-            <nav aria-label="Ascensor" className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]">
+            <nav aria-label="Ascensor" className="flex min-w-0 flex-1 gap-0.5 sm:gap-1">
               {[4, 0, 1, 2, 3, ...(chosen ? [5] : [])].map((i) => (
                 <button
                   key={i}
@@ -2618,25 +2649,25 @@ export default function Hero() {
                   aria-label={VIEWS[i].name}
                   title={VIEWS[i].name}
                   onClick={() => api.current?.open(i)}
-                  className={`relative grid size-9 shrink-0 place-items-center rounded-[2px] font-mono text-[12.5px] font-medium tabular-nums transition-colors duration-200 ${open === i ? (i === 5 ? 'bg-bronze text-carbon' : 'bg-carbon text-bone') : i === 5 ? 'text-[#7d6338] hover:bg-bronze/15' : 'hover:bg-carbon/6 hover:text-accent-ink'} ${open === i ? 'after:absolute after:inset-x-2 after:bottom-1 after:h-[2px] after:bg-accent' : ''}`}
+                  className={`relative grid h-11 min-w-0 max-w-11 flex-1 place-items-center rounded-[2px] font-mono text-[12.5px] font-medium tabular-nums transition-colors duration-200 ${open === i ? (i === 5 ? 'bg-bronze text-carbon' : 'bg-carbon text-bone') : i === 5 ? 'text-[#7d6338] hover:bg-bronze/15' : 'hover:bg-carbon/6 hover:text-accent-ink'} ${open === i ? 'after:absolute after:inset-x-2 after:bottom-1 after:h-[2px] after:bg-accent' : ''}`}
                 >
                   {NUM[i]}
                 </button>
               ))}
             </nav>
             {!wide && (
-              <button type="button" aria-expanded={sheet} onClick={() => setSheet(!sheet)} className="ml-auto min-h-10 shrink-0 whitespace-nowrap rounded-[3px] px-3 text-[13px] font-semibold text-[#3d3e40] hover:bg-[#111111]/5">
+              <button type="button" aria-expanded={sheet} onClick={() => setSheet(!sheet)} className="ml-auto min-h-11 shrink-0 whitespace-nowrap rounded-[3px] px-2.5 text-[13px] font-semibold text-[#3d3e40] hover:bg-[#111111]/5">
                 {sheet ? 'Menos ▾' : 'Más ▴'}
               </button>
             )}
-            <button type="button" onClick={() => api.current?.esc()} className={`${wide ? 'ml-auto' : ''} min-h-10 shrink-0 whitespace-nowrap rounded-[3px] px-3 text-[13px] font-semibold text-[#3d3e40] hover:bg-[#111111]/5`}>
-              {focus ? '← Planta' : '← Edificio'} <span className="[@media(pointer:coarse)]:hidden">(Esc)</span>
+            <button type="button" onClick={() => api.current?.esc()} aria-label={focus ? 'Volver a la planta' : 'Volver al edificio'} className={`${wide ? 'ml-auto' : ''} min-h-11 min-w-11 shrink-0 whitespace-nowrap rounded-[3px] px-2.5 text-[13px] font-semibold text-[#3d3e40] hover:bg-[#111111]/5`}>
+              ← <span className="max-[430px]:hidden">{focus ? 'Planta' : 'Edificio'}</span> <span className="[@media(pointer:coarse)]:hidden">(Esc)</span>
             </button>
           </div>
 
           <div className="overflow-y-auto overscroll-contain p-5">
             <p className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-mute">{z.kicker}</p>
-            <h2 className="mt-1.5 text-[clamp(24px,2.1vw,32px)] font-bold leading-[1.05] tracking-[-0.025em]">{z.name}</h2>
+            <h2 ref={title} tabIndex={-1} className="mt-1.5 text-[clamp(24px,2.1vw,32px)] font-bold leading-[1.05] tracking-[-0.025em]">{z.name}</h2>
             {open < 4 ? <ProjectBrief index={open} compact/> : (<p className="mt-2.5 inline-flex items-center gap-2 rounded-[2px] border border-carbon/15 px-2 py-1 font-mono text-[11.5px] font-medium uppercase tracking-[0.04em] text-carbon/75">
               <span className="size-1.5 bg-accent" />
               {z.status}
@@ -2654,7 +2685,7 @@ export default function Hero() {
                       key={a.id}
                       type="button"
                       onClick={() => pickSpot({ id: `agent:${a.id}`, label: a.name, title: `${a.name} · ${a.model}`, text: a.text, at: [0.55, 0.9, -0.6] })}
-                      className={`min-h-9 rounded-[3px] border px-3 text-[13px] font-medium transition-colors duration-200 ${focus?.id === `agent:${a.id}` ? 'border-carbon bg-carbon text-bone' : 'border-carbon/15 hover:border-accent hover:text-accent-ink'}`}
+                      className={`min-h-11 rounded-[3px] border px-3 text-[13px] font-medium transition-colors duration-200 ${focus?.id === `agent:${a.id}` ? 'border-carbon bg-carbon text-bone' : 'border-carbon/15 hover:border-accent hover:text-accent-ink'}`}
                     >
                       {a.name}
                     </button>
@@ -2720,18 +2751,19 @@ export default function Hero() {
               )}
             </div>
           </div>
-        </aside>
+        </section>
       )}
 
       {!z && !failed && !fpOn && (
         <p
           aria-hidden={!hint}
-          className={`pointer-events-none absolute bottom-[118px] left-1/2 z-10 w-max max-w-[calc(100%-24px)] -translate-x-1/2 rounded-[3px] bg-carbon/80 px-3.5 py-2 text-center text-[13px] font-medium text-bone backdrop-blur-sm transition-opacity duration-500 min-[840px]:bottom-4 ${hint && boot >= 5 ? '' : 'opacity-0'}`}
+          className={`pointer-events-none absolute bottom-[118px] left-1/2 z-10 w-max max-w-[calc(100%-24px)] -translate-x-1/2 rounded-[3px] bg-carbon/80 px-3.5 py-2 text-center text-[13px] font-medium text-bone backdrop-blur-sm transition-opacity duration-500 min-[840px]:bottom-4 ${hint && ready ? '' : 'opacity-0'}`}
         >
-          Arrastra para girar · Selecciona una planta para entrar
+          <span className="max-sm:hidden">Arrastra para girar · Selecciona una planta para entrar</span>
+          <span className="whitespace-nowrap sm:hidden">Arrastra · toca una planta</span>
         </p>
       )}
-      {intro && boot >= 5 && (
+      {intro && ready && (
         <button
           type="button"
           onClick={() => skipIntro.current?.()}
@@ -2783,7 +2815,7 @@ export default function Hero() {
         </div>
       )}
       {/* Controles secundarios, abajo a la izquierda: sonido, iluminación y encuadre. */}
-      {!z && !failed && !fpOn && boot >= 5 && (
+      {!z && !failed && !fpOn && ready && (
         <button
           type="button"
           onClick={() => api.current?.fp(true)}
@@ -3050,28 +3082,7 @@ export default function Hero() {
       )}
       {/* Vídeo del gameplay: invisible en la página (se ve en la mesa 3D); solo se muestra en pantalla completa. */}
       <video ref={vidRef} muted playsInline preload="none" aria-hidden tabIndex={-1} className="pointer-events-none fixed left-0 top-0 size-px bg-black opacity-0 [image-rendering:pixelated] [&:fullscreen]:size-full [&:fullscreen]:opacity-100" />
-      <div
-        role="status"
-        aria-live="polite"
-        aria-hidden={boot >= 5 || failed}
-        className={`pointer-events-none absolute inset-0 z-30 grid place-items-center bg-bone transition-[opacity,visibility] duration-300 ease-out ${boot >= 5 || failed ? 'invisible opacity-0' : ''}`}
-      >
-        <div className="w-[min(60vw,340px)]">
-          <Logo className="brand-boot-logo w-full text-carbon" />
-          <div role="progressbar" aria-label="Carga del edificio" aria-valuenow={Math.min(boot,5)*20} className="mt-6 h-1 bg-carbon/12">
-            <div className="h-1 bg-accent transition-[width] duration-300 ease-out" style={{ width: `${Math.min(boot, 5) * 20}%` }} />
-          </div>
-          <p className="mt-3 flex items-center justify-between font-mono text-[13px] uppercase tracking-[0.08em] text-mute">
-            <span>Cargando el edificio</span>
-            <span className="tabular-nums text-base font-semibold">{Math.min(boot, 5) * 20}%</span>
-          </p>
-          {/* Modo reclutador también durante la carga: el perfil no necesita el motor 3D. */}
-          <a href="/portfolio/#perfil" className="pointer-events-auto mt-8 inline-flex min-h-11 items-center rounded-[3px] bg-carbon px-4 text-[14px] font-medium text-bone transition-colors duration-200 hover:bg-accent hover:text-carbon">
-            Ver perfil profesional ↗
-          </a>
-        </div>
-      </div>
-    </header>
+    </section>
   );
 }
 
