@@ -107,6 +107,7 @@ async function convert(name, variant) {
       const ww = SW.getComponent(i, c);
       if (ww > 0) for (const [j, f] of map[SI.getComponent(i, c)]) w.set(j, (w.get(j) ?? 0) + ww * f);
     }
+    if (!w.size) w.set(0, 1); // algún vértice de la pelvis viene sin pesos en el FBX: sin esto se iba al origen
     const e = [...w].sort((a, z) => z[1] - a[1]).slice(0, 4);
     const tot = e.reduce((a, x) => a + x[1], 0) || 1;
     const p = V(), nn = V();
@@ -133,6 +134,11 @@ async function convert(name, variant) {
   geo.setAttribute('skinIndex', new THREE.BufferAttribute(ji, 4));
   geo.setAttribute('skinWeight', new THREE.BufferAttribute(jw, 4));
   geo = mergeVertices(geo, 1e-4);
+  // Ninguna arista puede medir más de 15 cm: delata vértices perdidos o mal asignados.
+  let edge = 0;
+  for (let i = 0; i < geo.index.count; i += 3)
+    for (let a = 0; a < 3; a++) edge = Math.max(edge, V().fromBufferAttribute(geo.attributes.position, geo.index.getX(i + a)).distanceTo(V().fromBufferAttribute(geo.attributes.position, geo.index.getX(i + ((a + 1) % 3)))));
+  if (edge > 0.15) throw new Error(`${name}: arista de ${edge.toFixed(3)}`);
   // Suelo en y = 0.
   geo.computeBoundingBox();
   const minY = geo.boundingBox.min.y;
@@ -158,7 +164,8 @@ async function convert(name, variant) {
   const lo = [9e9, 9e9, 9e9], hi = [-9e9, -9e9, -9e9];
   for (let i = 0; i < c; i++) {
     for (let a = 0; a < 3; a++) {
-      const q = Math.round((geo.attributes.position.array[i * 3 + a] - (a === 1 ? minY : 0)) * 32767);
+      const q = Math.round((geo.attributes.position.array[i * 3 + a] - (a === 1 ? minY : 0)) * 16383);
+      if (Math.abs(q) > 32767) throw new Error(`${name}: vértice fuera de rango`); // desbordar un int16 lo manda al otro extremo
       qp[i * 4 + a] = q;
       lo[a] = Math.min(lo[a], qp[i * 4 + a]);
       hi[a] = Math.max(hi[a], qp[i * 4 + a]);
@@ -175,7 +182,8 @@ async function convert(name, variant) {
   }
   const idx = new Uint16Array(geo.index.array);
   const ibm = new Float32Array(17 * 16);
-  pivots.forEach((p, i) => T(-p[0], -p[1], -p[2]).toArray(ibm, i * 16));
+  // Las posiciones van a mitad de escala (hay cabezas por encima de 1,0); las matrices de enlace la deshacen.
+  pivots.forEach((p, i) => T(-p[0], -p[1], -p[2]).multiply(new THREE.Matrix4().makeScale(32767 / 16383, 32767 / 16383, 32767 / 16383)).toArray(ibm, i * 16));
   const views = [], chunks = [];
   let off = 0;
   const view = (a, target) => {

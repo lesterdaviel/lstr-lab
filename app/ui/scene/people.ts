@@ -546,7 +546,7 @@ type Shade = { c: T.Color; m: V3 };
 
 export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => void)[], cam: () => T.Camera | null, near0 = 16) {
   // ---------- avatares bajo demanda ----------
-  type Av = { geo: T.BufferGeometry; mat: T.MeshStandardMaterial; piv: T.Vector3[] };
+  type Av = { geo: T.BufferGeometry; mat: T.MeshStandardMaterial; piv: T.Vector3[]; k: number };
   const avatars = new Map<string, Promise<Av>>();
   const loadAvatar = (id: string) => {
     let a = avatars.get(id);
@@ -558,17 +558,17 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
         const mat = m!.material as T.MeshStandardMaterial;
         mat.shadowSide = THREE.DoubleSide;
         mat.map!.anisotropy = 4;
-        return { geo: m!.geometry, mat, piv: m!.skeleton.boneInverses.map((b) => new THREE.Vector3().setFromMatrixPosition(b).negate()) };
+        return { geo: m!.geometry, mat, k: m!.skeleton.boneInverses[0].elements[0], piv: m!.skeleton.boneInverses.map((b) => new THREE.Vector3().setFromMatrixPosition(b).negate()) };
       })));
     return a;
   };
   const upgrade = async (p: Person, order: T.Bone[]) => {
-    const { geo, mat: am, piv } = await loadAvatar(AVATAR[p.id]);
+    const { geo, mat: am, piv, k } = await loadAvatar(AVATAR[p.id]);
     const s = p.s;
     // El mismo esqueleto, con el ancho de hombros y caderas del avatar (el IK parte de estas posiciones).
     p.arms.forEach((b, i) => (b.position.x = piv[5 + i * 3].x * s));
     p.legs.forEach((b, i) => (b.position.x = piv[11 + i * 3].x * s));
-    const S = new THREE.Matrix4().makeScale(s, s, s);
+    const S = new THREE.Matrix4().makeScale(s * k, s * k, s * k); // k: escala de cuantización del GLB
     const m = new THREE.SkinnedMesh(geo, am);
     m.bind(new THREE.Skeleton(order, piv.map((v) => new THREE.Matrix4().makeTranslation(-v.x * s, -v.y * s, -v.z * s).multiply(S))), new THREE.Matrix4());
     m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5 * s, 0), 0.8 * s);
@@ -1858,7 +1858,17 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
     }
   });
 
-  return { person, stride, sit, stand, lookAt, reach, hold, duo, people, start: () => void (live = true) };
+  return { person, stride, sit, stand, lookAt, reach, hold, duo, people, 
+    start: () => {
+      live = true;
+      if (near0 < 16) return;
+      const street = [...new Set(people.filter((p) => /^(host|visitor|walker|talk|sitter|courier|crosser)/.test(p.id)).map((p) => AVATAR[p.id]))];
+      const next = () => {
+        const id = street.shift();
+        if (id) loadAvatar(id).catch(() => {}).finally(() => setTimeout(next, 120));
+      };
+      setTimeout(next, 800);
+    } };
 }
 export type People = ReturnType<typeof makePeople>;
 

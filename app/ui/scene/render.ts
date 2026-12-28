@@ -54,21 +54,21 @@ const MOODS = {
   // Hora dorada: el dorado vive en el sol y en las altas luces; cielo, ambiente y sombras son azulados. Antes horizonte,
   // suelo y ambiente eran marrones y teñían toda la escena.
   sunset: {
-    zenith: '#5f7fb6', horizon: '#f2cba0', ground: '#6f6c70', sun: '#ffb066', glowCol: '#ffb070', sunI: 5.4, dir: [1, 0.3, 0.62], disc: 14, glow: 0.95,
+    zenith: '#5b82bd', horizon: '#e6cfc0', ground: '#77757a', sun: '#ffc690', glowCol: '#ffb27a', sunI: 4.7, dir: [1, 0.3, 0.62], disc: 14, glow: 0.95,
     hemiSky: '#b4c4e4', hemiGround: '#6c6a70', hemiI: 0.55, envI: 0.85, exposure: 1.02, interior: 1.7, lamps: 1, win: 0.28, bloom: 0.3, soft: 3.2, vol: 0.0036,
     cloudLit: '#ffd2aa', cloudShade: '#8c84a4', cloud: 0.52, stars: 0, fogD: 0.0044, mtn: '#8a86a6',
-    lift: [-0.002, 0.004, 0.016], gain: [1.015, 1, 0.99], sat: 0.95, contrast: 1.05,
+    lift: [-0.002, 0.004, 0.016], gain: [1.015, 1, 0.99], sat: 0.86, contrast: 1.07,
   },
   blue: {
-    zenith: '#1d3a80', horizon: '#93a2cc', ground: '#343a4c', sun: '#9db3ee', glowCol: '#f29a6c', sunI: 0.8, dir: [1, 0.35, 0.62], disc: 0, glow: 0.55,
-    hemiSky: '#7f97d2', hemiGround: '#3a3e4e', hemiI: 1.0, envI: 1.15, exposure: 1.7, interior: 3.2, lamps: 1.6, win: 0.85, bloom: 0.42, soft: 3.5, vol: 0,
+    zenith: '#1a3f78', horizon: '#8fa6c4', ground: '#343c48', sun: '#a4bfe6', glowCol: '#f29a6c', sunI: 0.8, dir: [1, 0.35, 0.62], disc: 0, glow: 0.55,
+    hemiSky: '#86a4c8', hemiGround: '#3c4048', hemiI: 0.75, envI: 1, exposure: 1.5, interior: 5.2, lamps: 1.8, win: 0.85, bloom: 0.42, soft: 3.5, vol: 0,
     cloudLit: '#d3aab8', cloudShade: '#4a5788', cloud: 0.36, stars: 0.3, fogD: 0.005, mtn: '#43517c',
-    lift: [0.002, 0.005, 0.014], gain: [1, 1, 1.01], sat: 0.9, contrast: 1.04,
+    lift: [0.002, 0.005, 0.014], gain: [1, 1, 1], sat: 0.84, contrast: 1.06,
   },
   // Noche: la luz de la luna modela los volúmenes con negros legibles; protagonizan el edificio y la calle iluminados.
   night: {
     zenith: '#0b1532', horizon: '#3a4870', ground: '#1b1e29', sun: '#a9bcff', glowCol: '#8aa0e0', sunI: 0.9, dir: [-0.4, 0.9, 0.5], disc: 1.2, glow: 0.08,
-    hemiSky: '#5b6fa8', hemiGround: '#2c2d36', hemiI: 1.0, envI: 1.2, exposure: 2, interior: 3.6, lamps: 2, win: 1, bloom: 0.48, soft: 3, vol: 0,
+    hemiSky: '#5a74a0', hemiGround: '#2c2f36', hemiI: 0.7, envI: 1, exposure: 1.75, interior: 6.4, lamps: 2.2, win: 1, bloom: 0.48, soft: 3, vol: 0,
     cloudLit: '#4a5478', cloudShade: '#1a2340', cloud: 0.32, stars: 1, fogD: 0.005, mtn: '#1f2845',
     lift: [0.003, 0.006, 0.014], gain: [1, 1, 1.01], sat: 0.88, contrast: 1.04,
   },

@@ -654,8 +654,8 @@ export function buildFloorShell(k: Kit, g: T.Group, f: number, n: number) {
   if (ov) blk(W + ovR - 0.02, 0.012, ov - 0.04, M.oak(W + ovR, ov, true), ovR / 2, FH - RT - 0.012, D / 2 + ov / 2, cut, false); // sofito de roble
   if (ovR) blk(ovR - 0.02, 0.012, D, M.oak(ovR, D), W / 2 + ovR / 2, FH - RT - 0.012, 0, cut, false);
   // Luz lineal rasante embutida en el sofito: dibuja el canto de cada forjado al caer la tarde.
-  if (ov) blk(W - 0.1, 0.008, 0.022, M.deco, 0, FH - RT - 0.02, D / 2 + ov - 0.12, cut, false);
-  if (ovR) blk(0.022, 0.008, D - 0.1, M.deco, W / 2 + ovR - 0.09, FH - RT - 0.02, 0, cut, false);
+  if (ov) blk(W + ovR - 0.06, 0.016, 0.014, M.deco, ovR / 2, FH - RT - 0.014, D / 2 + ov + 0.001, cut, false);
+  if (ovR) blk(0.014, 0.016, D + ov - 0.06, M.deco, W / 2 + ovR + 0.001, FH - RT - 0.014, ov / 2, cut, false);
 
   // Muros ciegos de hormigón visto: fondo e izquierda (la izquierda apoya en el núcleo).
   blk(W, h, 0.12, M.ando(W, h), 0, SLAB, -D / 2 + 0.06, g);
@@ -763,6 +763,8 @@ export function buildRoof(k: Kit, roof: T.Object3D, n: number) {
   const cz = s.z + (F - B) / 2;
   blk(w, 0.24, d, M.concrete(w, d), cx, y0, cz, roof);
   blk(w - 0.04, 0.012, d - 0.04, M.oak(w, d, true), cx, y0 - 0.012, cz, roof, false);
+  blk(w - 0.02, 0.018, 0.014, M.deco, cx, y0 + 0.002, cz + d / 2 + 0.002, roof, false); // línea de luz del ático
+  blk(0.014, 0.018, d - 0.02, M.deco, cx + w / 2 + 0.002, y0 + 0.002, cz, roof, false);
   for (const sz of [-1, 1]) {
     blk(w, 0.22, 0.08, M.concrete(w, 0.22), cx, y0 + 0.24, cz + sz * (d / 2 - 0.04), roof);
     blk(w + 0.02, 0.025, 0.11, M.graphite, cx, y0 + 0.46, cz + sz * (d / 2 - 0.04), roof);
@@ -890,7 +892,8 @@ export function buildLobby(k: Kit, scene: T.Object3D, crowd: People) {
   const gap = 0.55; // media luz de paso
   const coreL = CORE.x - CORE.w / 2;
   // Termina donde empieza el vuelo de 5 cm de la losa del edificio: sin solape coplanario en el umbral.
-  blk(w - 0.05, SLAB, d, M.ground('stone', w, d), cx - 0.025, 0, cz, scene);
+  const floor = blk(w - 0.05, SLAB, d, M.ground('granite', w, d), cx - 0.025, 0, cz, scene);
+  floor.userData.dynamic = true; // fuera de la fusión: es la superficie con reflejo planar
   // Escalinata: dos peldaños anchos de hormigón hasta la cota del vestíbulo.
   blk(gap * 2 + 0.75, 0.07, 0.52, M.concrete(gap * 2 + 0.75, 0.52), cx, 0, z1 + 0.26, scene);
   blk(gap * 2 + 0.45, 0.035, 0.26, M.concrete(gap * 2 + 0.45, 0.26), cx, 0.07, z1 + 0.13, scene);
@@ -1049,5 +1052,5 @@ export function buildLobby(k: Kit, scene: T.Object3D, crowd: People) {
   blk(0.05, 0.12, 0.03, M.graphite, 0, 0, -0.02, pcg);
   blk(0.24, 0.155, 0.012, M.graphite, 0, 0.1, 0, pcg);
   plane(0.225, 0.14, M.screen(pt), 0, 0.1775, 0.0065, pcg);
-  return { lid, lamp, entry, pc: pcg };
+  return { lid, lamp, entry, pc: pcg, floor };
 }

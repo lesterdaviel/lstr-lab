@@ -21,6 +21,7 @@ import { makeFpAudio, type FpAudio } from './scene/fpaudio';
 import { buildStreets, buildCity, type City } from './scene/city';
 import { makeLawnBlades } from './scene/lawn';
 import { makeVolumetric } from './scene/volumetric';
+import { makePlanarFloor } from './scene/planar';
 import { openContactCard } from './BusinessCard';
 import DotaStats from './DotaStats';
 
@@ -699,6 +700,7 @@ export default function Hero() {
       // Distrito urbano: lo cercano ya está; el barrio, el skyline y la sierra se completan por etapas tras el primer fotograma.
       const city: City = buildCity(kit, scene, { quality, atm, crowd, merge: (g) => mergeGeometries(g, false) });
       await pause();
+      const mirror = quality === 'high' ? makePlanarFloor(THREE, renderer, scene, lobby.floor, SLAB) : null;
       let chosenNow = false;
       let flare = 0; // destello dorado de recepción al descubrir el primer secreto
       const sync = () => {
@@ -2022,6 +2024,7 @@ export default function Hero() {
       // y vuelven en cuanto superan ~1,5 px. Se revisa un cuarto de la lista por fotograma.
       const small: T.Mesh[] = [];
       let lawn: ReturnType<typeof makeLawnBlades> | null = null;
+      const entSpot = new THREE.Vector3(ent.cx, 1, ent.z);
       const tinyC = new THREE.Vector3();
       let tinyI = 0;
       const collectSmall = () =>
@@ -2175,6 +2178,7 @@ export default function Hero() {
         }
         cullTiny();
         kit.M.swap();
+        mirror?.update(camera, quality === 'high' && !tween && (opened === 4 || (fp && (fpLevel === 4 || (fpLevel < 0 && camera.position.distanceTo(entSpot) < 4)))), dt);
         const tf1 = performance.now();
         if (perf.post) composer.render(dt);
         else renderer.render(scene, camera);
@@ -2294,6 +2298,8 @@ export default function Hero() {
         controls.dispose();
         host.removeEventListener('wheel', onWheel, { capture: true });
         composer.dispose();
+        mirror?.dispose();
+        vol?.pass.dispose();
         atm.dispose();
         renderer.domElement.removeEventListener('webglcontextlost', onLost);
         renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
