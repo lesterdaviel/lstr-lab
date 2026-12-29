@@ -6,7 +6,7 @@ export const CONTACT = {
   name: 'Lester Gutiérrez',
   given: 'Lester',
   family: 'Gutiérrez',
-  role: 'Founder & Creative Director',
+  role: 'Diseñador de sistemas y desarrollador',
   org: 'LSTR LAB',
   city: 'Madrid',
   country: 'Spain',

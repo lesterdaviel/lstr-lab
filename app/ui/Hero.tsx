@@ -74,7 +74,7 @@ const FLOORS: Floor[] = [
   {
     name: 'LIFE//SIM',
     kicker: 'Planta 01 · la ciudad',
-    text: 'Un simulador de vida con vista cenital (' + LIFESIM.ages + '): el mapa es el menú. Trabajas, coges el metro, compras y descansas en una ciudad que funciona sola.',
+    text: 'Un simulador de vida con vista cenital en el que vives ' + LIFESIM.ages + ': el mapa es el menú. Trabajas, coges el metro, compras y descansas en una ciudad que funciona sola.',
     status: P.lifesim.status,
     tech: P.lifesim.tech.split(' · '),
     role: `Proyecto propio: diseño el juego y el equipo de agentes de IA que lo programa. ${LIFESIM.commits} commits y unas ${LIFESIM.lines.slice(1)} líneas de TypeScript (${LIFESIM.asOf}).`,

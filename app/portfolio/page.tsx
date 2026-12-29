@@ -163,7 +163,7 @@ export default function Portfolio() {
         <section id="lifesim" className={band}>
           <div className="mx-auto max-w-[1240px]">
             <Head n="1" tag="Simulador de vida · Phaser 3 · TypeScript" title="LIFE//SIM: una ciudad entera donde el mapa es el menú">
-              Un simulador de vida con vista cenital ({LIFE.ages}). Texturas, edificios y personajes se dibujan por código desde una paleta propia.
+              Un simulador de vida con vista cenital en el que vives {LIFE.ages}. Texturas, edificios y personajes se dibujan por código desde una paleta propia.
             </Head>
             <ProjectBrief index={0} />
 

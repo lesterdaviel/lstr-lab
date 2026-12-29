@@ -6,7 +6,7 @@ import { CONTACT } from './contact';
 export const GITHUB = CONTACT.github;
 
 // Repositorio de LIFE//SIM.
-export const LIFESIM = { ages: '18–70 años', commits: '333', lines: '~120.000', checks: '199', files: '368', asOf: 'diciembre de 2026' };
+export const LIFESIM = { ages: 'desde los 18 años', commits: '333', lines: '~120.000', checks: '199', files: '368', asOf: 'diciembre de 2026' };
 export const LIFESIM_FIGURES: [string, string][] = [[LIFESIM.commits, 'commits'], [LIFESIM.lines, 'líneas de TypeScript'], [LIFESIM.checks, 'scripts de verificación']];
 
 export const DOTA = { htmlLines: '29.800', modules: '40', careers: 600 };

@@ -1,4 +1,5 @@
 import type * as T from 'three';
+import { CONTACT } from '../../data/contact';
 import { FH, SLAB, LOBBY, DOOR, LIFT_Z, LIFT_W, size, tools, tree, type Kit } from './architecture';
 import { ACHIEVEMENTS, type Rarity } from '../achievements/catalog';
 import { buildSign, titanium, drawMark } from './brand3d';
@@ -241,7 +242,7 @@ export function buildReception(k: Kit, scene: T.Object3D) {
     c.fillText('Lester Gutiérrez', 72, 500);
     c.fillStyle = '#c9ccd1';
     c.font = `500 30px ${mono()}`;
-    c.fillText('FOUNDER & CREATIVE DIRECTOR', 72, 552);
+    c.fillText(CONTACT.role.toUpperCase(), 72, 552, 880);
     c.fillStyle = '#f2f0ea99';
     c.fillText('MADRID, SPAIN', 72, 600);
   };
