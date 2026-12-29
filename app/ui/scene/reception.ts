@@ -11,7 +11,7 @@ const canvas = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => voi
   const cv = document.createElement('canvas');
   cv.width = w;
   cv.height = h;
-  draw(cv.getContext('2d')!);
+  draw(cv.getContext('2d', { willReadFrequently: true })!);
   return cv;
 };
 const font = () => getComputedStyle(document.querySelector('h1') ?? document.body).fontFamily;
@@ -130,7 +130,7 @@ export function buildReception(k: Kit, scene: T.Object3D) {
     const fam = getComputedStyle(document.documentElement).getPropertyValue('--font-grotesk').trim() || 'sans-serif';
     const F = 200; // px por em
     const draw = (blur: number) => {
-      const probe = document.createElement('canvas').getContext('2d')!;
+      const probe = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
       probe.font = `${weight} ${F}px ${fam}`;
       (probe as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${track * F}px`;
       const w = Math.ceil(probe.measureText(text).width - track * F) + 40;
@@ -258,7 +258,7 @@ export function buildReception(k: Kit, scene: T.Object3D) {
   const faceMat = new THREE.MeshStandardMaterial({ map: tex(faceCv), bumpMap: tex(bump), bumpScale: 1.5, roughness: 0.88 });
   plane(CW, CD, faceMat, 0, CT + 0.0002, 0, top, -Math.PI / 2, 0);
   void fontsReady([`700 40px ${font()}`, `500 40px ${mono()}`]).then(() => {
-    drawFace(faceCv.getContext('2d')!);
+    drawFace(faceCv.getContext('2d', { willReadFrequently: true })!);
     faceMat.map!.needsUpdate = true;
   });
   let liftOn = 0;

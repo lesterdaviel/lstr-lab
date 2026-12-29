@@ -9,7 +9,7 @@ export function contactShadow(THREE: Three) {
   if (contactMat) return contactMat;
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
-  const x = cv.getContext('2d')!;
+  const x = cv.getContext('2d', { willReadFrequently: true })!;
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(0,0,0,0.85)');
   g.addColorStop(0.4, 'rgba(0,0,0,0.5)');
@@ -81,9 +81,18 @@ export function makeMaterials(THREE: Three, texSize = 0) {
     c.stroke();
   };
 
+  // Tono medio de lo que llega escaneado: con la descarga en marcha basta un canvas mínimo, y el dibujo completo solo se
+  // hace si no hay escaneos (ahorro de datos) o si uno falla.
+  const full = new Map<T.Texture, () => HTMLCanvasElement>();
+  const quick = (w: number, h: number, base: string, fn: (c: Ctx, w: number, h: number) => void) => {
+    if (!texSize) return draw(w, h, base, fn);
+    const t = draw(32, 32, base, (c) => grain(c, 32, 32, 90, ['#000000', '#ffffff'], 3, 0.05));
+    full.set(t, () => draw(w, h, base, fn).image as HTMLCanvasElement);
+    return t;
+  };
   const TEX = {
     // Hormigón visto de encofrado: un panel de 0,9 × 1,8 m con sus seis berenjenos.
-    ando: draw(512, 1024, '#a69f94', (c, w, h) => {
+    ando: quick(512, 1024, '#a69f94', (c, w, h) => {
       // Variación natural de tono (lechadas, curado desigual), cálida y fría.
       stains(c, w, h, 10, '#8f887d');
       stains(c, w, h, 6, '#b7b0a4');
@@ -138,7 +147,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
           c.fillRect(cx - 10, cy - 10, 20, 20);
         }
     }),
-    concrete: draw(512, 512, '#a8a196', (c, w, h) => {
+    concrete: quick(512, 512, '#a8a196', (c, w, h) => {
       stains(c, w, h, 9, '#958e83');
       stains(c, w, h, 5, '#b9b2a6');
       grain(c, w, h, 14000, ['#a39c91', '#cbc5ba', '#8e877c'], 1.8, 0.12);
@@ -149,7 +158,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
         c.fill();
       }
     }),
-    oak: draw(512, 512, '#b48a5a', (c, w, h) => {
+    oak: quick(512, 512, '#b48a5a', (c, w, h) => {
       const tones = ['#ad8253', '#bc9363', '#a67b4d', '#b88d5d', '#a37a4c', '#c29a6a', '#b0865a'];
       const pw = w / 6;
       for (let i = 0; i < 6; i++) {
@@ -203,7 +212,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
     }),
     // Césped seamless de 1024 px: cada mancha y cada brizna que toca un borde se dibuja también en el lado opuesto.
     // Antes se cortaban en el borde de la tesela y el césped mostraba una rejilla de líneas que parpadeaba en escorzo.
-    grass: draw(256, 256, '#64743f', (c, w, h) => {
+    grass: quick(256, 256, '#64743f', (c, w, h) => {
       let g = 97;
       const r = () => (g = (g * 16807) % 2147483647) / 2147483647;
       const wrap = (x: number, y: number, m: number, fn: (x: number, y: number) => void) => {
@@ -255,8 +264,8 @@ export function makeMaterials(THREE: Three, texSize = 0) {
       grain(c, w, h, 3000, ['#aaa397', '#d6d0c5'], 2.4);
       joints(c, w, h, 4, 2, 'rgba(96,90,82,.5)', 2, true);
     }),
-    asphalt: draw(256, 256, '#4b4d51', (c, w, h) => grain(c, w, h, 7000, ['#38393d', '#5f6267', '#76797e'], 2, 0.2)),
-    gravel: draw(256, 256, '#8d887f', (c, w, h) => grain(c, w, h, 8000, ['#6d6860', '#aaa59c', '#5c5750', '#c2bdb4'], 3.2, 0.25)),
+    asphalt: quick(256, 256, '#4b4d51', (c, w, h) => grain(c, w, h, 7000, ['#38393d', '#5f6267', '#76797e'], 2, 0.2)),
+    gravel: quick(256, 256, '#8d887f', (c, w, h) => grain(c, w, h, 8000, ['#6d6860', '#aaa59c', '#5c5750', '#c2bdb4'], 3.2, 0.25)),
     stone: draw(256, 256, '#d9d1c3', (c, w, h) => {
       stains(c, w, h, 6, '#bdb3a2');
       grain(c, w, h, 2000, ['#c9c0b0', '#e6dfd3'], 2.2);
@@ -264,13 +273,13 @@ export function makeMaterials(THREE: Three, texSize = 0) {
     }),
     carpet: draw(256, 256, '#3a3f4b', (c, w, h) => grain(c, w, h, 8000, ['#2a2e38', '#525869', '#343947'], 2, 0.2)),
     // Losas grandes de granito de la plaza: piedra natural con veta, manchas de desgaste y junta fina.
-    granite: draw(256, 256, '#b7b1a6', (c, w, h) => {
+    granite: quick(256, 256, '#b7b1a6', (c, w, h) => {
       stains(c, w, h, 8, '#8f897e');
       grain(c, w, h, 6000, ['#9d978c', '#cfc9be', '#7f7a71', '#e2ddd3'], 1.6, 0.22);
       joints(c, w, h, 2, 1, 'rgba(70,66,60,.6)', 1.5);
     }),
     // Ladrillo visto madrileño: hiladas a soga con llagas de mortero claro y piezas de tono variable.
-    brick: draw(256, 256, '#cfc2ab', (c, w, h) => {
+    brick: quick(256, 256, '#cfc2ab', (c, w, h) => {
       const rows = 16;
       const cols = 4;
       const pal = ['#9b5a3c', '#a8664a', '#8a4e33', '#b3714f', '#94573a'];
@@ -283,7 +292,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
       grain(c, w, h, 4000, ['#6e3d28', '#c48a68'], 1.4, 0.15);
       stains(c, w, h, 5, '#5a4a3e');
     }),
-    tile: draw(256, 256, '#d7dadc', (c, w, h) => {
+    tile: quick(256, 256, '#d7dadc', (c, w, h) => {
       grain(c, w, h, 1500, ['#c3c6ca', '#e8eaec'], 2.4);
       joints(c, w, h, 4, 4, 'rgba(110,116,122,.5)', 1.5);
     }),
@@ -303,7 +312,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
       const one = (r: number, g: number, b: number) => {
         const cv = document.createElement('canvas');
         cv.width = cv.height = 4;
-        const c = cv.getContext('2d')!;
+        const c = cv.getContext('2d', { willReadFrequently: true })!;
         c.fillStyle = `rgb(${r},${g},${b})`;
         c.fillRect(0, 0, 4, 4);
         const t = new THREE.CanvasTexture(cv);
@@ -316,7 +325,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
     }
     const src = TEX[k].image as HTMLCanvasElement;
     const { width: w, height: h } = src;
-    const px = src.getContext('2d')!.getImageData(0, 0, w, h).data;
+    const px = src.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
     const L = new Float32Array(w * h);
     let mean = 0;
     for (let i = 0; i < w * h; i++) mean += L[i] = (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) / 255;
@@ -368,7 +377,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
       const cv = document.createElement('canvas');
       cv.width = w;
       cv.height = h;
-      cv.getContext('2d')!.putImageData(img, 0, 0);
+      cv.getContext('2d', { willReadFrequently: true })!.putImageData(img, 0, 0);
       const t = new THREE.CanvasTexture(cv);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
@@ -400,7 +409,16 @@ export function makeMaterials(THREE: Three, texSize = 0) {
             t.source.data = imgs[i];
             all.forEach((c) => (c.needsUpdate = true));
           }));
-      } catch {}
+      } catch {
+        const redraw = full.get(TEX[k]);
+        if (redraw)
+          ready.push(() => {
+            const all = [TEX[k], ...(clones.get(TEX[k]) ?? [])];
+            all.forEach((c) => c.dispose());
+            TEX[k].source.data = redraw();
+            all.forEach((c) => (c.needsUpdate = true));
+          });
+      }
     }));
   };
 
@@ -551,7 +569,7 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
     const cv = document.createElement('canvas');
     cv.width = 1024;
     cv.height = Math.round(1024 / aspect);
-    const c = cv.getContext('2d')!;
+    const c = cv.getContext('2d', { willReadFrequently: true })!;
     const fam = getComputedStyle(document.querySelector('h1') ?? document.body).fontFamily;
     let px = cv.height * 0.8;
     c.font = `800 ${px}px ${fam}`;
@@ -571,7 +589,7 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
     const cv = document.createElement('canvas');
     cv.width = 64;
     cv.height = 128;
-    const c = cv.getContext('2d')!;
+    const c = cv.getContext('2d', { willReadFrequently: true })!;
     const im = c.createImageData(64, 128);
     for (let y = 0; y < 128; y++)
       for (let x = 0; x < 64; x++) {

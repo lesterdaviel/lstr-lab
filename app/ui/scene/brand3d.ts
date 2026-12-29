@@ -71,7 +71,7 @@ export function buildSign(THREE: typeof T, mark: Mark, o: SignOpts) {
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
-    const c = cv.getContext('2d')!;
+    const c = cv.getContext('2d', { willReadFrequently: true })!;
     const s = W / (mark.w + mark.h * pad * 2);
     c.setTransform(s, 0, 0, s, mark.h * pad * s, mark.h * pad * s);
     c.filter = `blur(${Math.round(mark.h * 0.09 * s)}px)`;

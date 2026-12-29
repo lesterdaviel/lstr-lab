@@ -7,6 +7,7 @@ import Achievements from './ui/achievements/Achievements';
 import BusinessCard from './ui/BusinessCard';
 import BootScreen from './ui/BootScreen';
 import { boot } from './lib/boot';
+import { loadEngine } from './lib/engine';
 
 const ANCHORS = ['perfil', 'retail', 'dota-resultados', 'proyectos', 'contacto', 'resultados', 'repeticion', ...projects.map((p) => p.id)];
 
@@ -62,6 +63,7 @@ export default function Home() {
     addEventListener('hashchange', section);
     motion.addEventListener('change', change);
     document.fonts.ready.then(() => boot.set('fonts', 1));
+    loadEngine().catch(() => {}); // si falla, lo gestiona el edificio al pedirlo
     import('./ui/Hero').then((m) => active && setBuilding(() => m.default)).catch(() => active && go('/portfolio/'));
     return () => {
       active = false;

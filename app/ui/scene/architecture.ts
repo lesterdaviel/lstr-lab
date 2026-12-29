@@ -169,7 +169,7 @@ const canvas = (w: number, h: number) => {
   const cv = document.createElement('canvas');
   cv.width = w;
   cv.height = h;
-  return [cv, cv.getContext('2d')!] as const;
+  return [cv, cv.getContext('2d', { willReadFrequently: true })!] as const;
 };
 const veg = (k: Kit) => {
   let v = vegCache.get(k.M);
@@ -973,7 +973,7 @@ export function buildLobby(k: Kit, scene: T.Object3D, crowd: People) {
   const mat = document.createElement('canvas');
   mat.width = 512;
   mat.height = 320;
-  const mc = mat.getContext('2d')!;
+  const mc = mat.getContext('2d', { willReadFrequently: true })!;
   mc.fillStyle = '#1a1a1a';
   mc.fillRect(0, 0, 512, 320);
   mc.strokeStyle = '#2a2a2a';
@@ -1038,7 +1038,7 @@ export function buildLobby(k: Kit, scene: T.Object3D, crowd: People) {
   const pcScr = document.createElement('canvas');
   pcScr.width = 256;
   pcScr.height = 160;
-  const pc = pcScr.getContext('2d')!;
+  const pc = pcScr.getContext('2d', { willReadFrequently: true })!;
   pc.fillStyle = '#101214';
   pc.fillRect(0, 0, 256, 160);
   drawMark(pc, MONOGRAM, 22, 22, 30, '#e9e4da');

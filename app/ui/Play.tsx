@@ -11,8 +11,9 @@ export function PlayButton({ src, title, ghost, children }: Game & { ghost?: boo
       className={`btn ${ghost ? 'btn-ghost' : ''}`}
       onClick={() => window.dispatchEvent(new CustomEvent<Game>('play', { detail: { src, title } }))}
     >
-      <span className="key">▶</span>
+      <span aria-hidden className="key">▶</span>
       {children}
+      <span className="sr-only"> · {title}</span>
     </button>
   );
 }

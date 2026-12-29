@@ -216,7 +216,7 @@ export default function Portfolio() {
 
             <div className="reveal mt-10 flex flex-wrap gap-3">
               <PlayButton src={project('lifesim').demo} title="LIFE//SIM">Jugar aquí mismo</PlayButton>
-              <a href={project('lifesim').code} target="_blank" rel="noreferrer" className="btn btn-ghost">Ver el código ↗</a>
+              <a href={project('lifesim').code} target="_blank" rel="noreferrer" className="btn btn-ghost">Ver el código<span className="sr-only"> de LIFE//SIM</span> ↗</a>
             </div>
           </div>
         </section>
@@ -270,7 +270,7 @@ export default function Portfolio() {
             </p>
             <div className="reveal mt-8 flex flex-wrap gap-3">
               <PlayButton src={project('dota').demo} title="Dota 2 Career Sim">Jugar aquí mismo</PlayButton>
-              <a href={project('dota').code} target="_blank" rel="noreferrer" className="btn btn-ghost">Ver el código ↗</a>
+              <a href={project('dota').code} target="_blank" rel="noreferrer" className="btn btn-ghost">Ver el código<span className="sr-only"> de Dota 2 Career Sim</span> ↗</a>
             </div>
             <p className="mt-6 text-[13px] text-mute">Proyecto de fan sin afiliación con Valve. Dota 2 es una marca de Valve Corporation.</p>
           </div>
@@ -371,7 +371,7 @@ export default function Portfolio() {
       <footer id="contacto" aria-label="Contacto" className="classic-foot scroll-mt-4 border-t border-edge px-[max(5vw,16px)] py-14">
         <div className="mx-auto flex max-w-[1240px] flex-wrap items-end justify-between gap-8">
           <div>
-            <p className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-mute">Contacto</p>
+            <h2 className="font-mono text-[12px] font-medium uppercase tracking-[0.08em] text-mute">Contacto</h2>
             <p className="mt-2 font-display text-[clamp(28px,4vw,44px)] font-bold leading-none tracking-[-0.03em]">Lester Gutiérrez</p>
             <Identity />
             <p className="mt-8 max-w-[40ch] text-mute">{PROFILE.headline}</p>

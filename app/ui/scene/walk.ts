@@ -327,7 +327,7 @@ export function buildLift(k: Kit, scene: T.Object3D) {
   const cv = document.createElement('canvas');
   cv.width = 128;
   cv.height = 64;
-  const cx = cv.getContext('2d')!;
+  const cx = cv.getContext('2d', { willReadFrequently: true })!;
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   const indM = M.screen(tex);

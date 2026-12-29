@@ -115,7 +115,7 @@ export function buildInteriors(c: InteriorCtx, floors: T.Group[]) {
     const cv = document.createElement('canvas');
     cv.width = w;
     cv.height = h;
-    draw(cv.getContext('2d')!, cv);
+    draw(cv.getContext('2d', { willReadFrequently: true })!, cv);
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 8;
@@ -852,7 +852,7 @@ export function buildInteriors(c: InteriorCtx, floors: T.Group[]) {
     const board = c.screen(1024, 512, drawStats, 1e-6);
     const fl = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || 'sans-serif';
     void Promise.all(['700 40px ' + fl('--font-grotesk'), '600 40px ' + fl('--font-grotesk'), '500 40px ' + fl('--font-plex'), '600 40px ' + fl('--font-plex')].map((sp) => document.fonts?.load(sp))).catch(() => {}).then(() => {
-      drawStats((board.tex.image as HTMLCanvasElement).getContext('2d')!);
+      drawStats((board.tex.image as HTMLCanvasElement).getContext('2d', { willReadFrequently: true })!);
       board.tex.needsUpdate = true;
     });
 

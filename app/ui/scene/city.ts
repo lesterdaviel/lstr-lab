@@ -79,7 +79,7 @@ const facade = (THREE: Three, f: Fac, R: number) => {
     const cv = document.createElement('canvas');
     cv.width = W;
     cv.height = H;
-    return [cv, cv.getContext('2d')!] as const;
+    return [cv, cv.getContext('2d', { willReadFrequently: true })!] as const;
   };
   const [cc, c] = mk();
   const [ec, e] = mk();
@@ -541,7 +541,7 @@ export function buildStreets(k: Kit, scene: T.Object3D) {
   const signTex = (draw: (c: CanvasRenderingContext2D) => void) => {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
-    draw(cv.getContext('2d')!);
+    draw(cv.getContext('2d', { willReadFrequently: true })!);
     const t = new THREE.CanvasTexture(cv);
     t.colorSpace = THREE.SRGBColorSpace;
     return new THREE.MeshStandardMaterial({ map: t, roughness: 0.45, metalness: 0.2 });
@@ -1076,7 +1076,7 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
   const poolTex = (() => {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 128;
-    const c = cv.getContext('2d')!;
+    const c = cv.getContext('2d', { willReadFrequently: true })!;
     const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
     g.addColorStop(0, 'rgba(255,255,255,1)');
     g.addColorStop(0.4, 'rgba(255,255,255,.45)');
@@ -1163,7 +1163,7 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
   const leafTex = (() => {
     const cv = document.createElement('canvas');
     cv.width = cv.height = 32;
-    const c = cv.getContext('2d')!;
+    const c = cv.getContext('2d', { willReadFrequently: true })!;
     c.fillStyle = '#b07a3a';
     c.beginPath();
     c.ellipse(16, 16, 13, 7, 0.4, 0, 6.3);

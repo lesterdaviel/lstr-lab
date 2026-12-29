@@ -9,6 +9,7 @@ import { ACHIEVEMENTS, RARITY } from './achievements/catalog';
 import { Medal } from './achievements/Medal';
 import { ProjectBrief } from './Profile';
 import { boot } from '../lib/boot';
+import { loadEngine } from '../lib/engine';
 import { DISCARDED, GITHUB as GH, LAB, LIFESIM, project } from '../data/projects';
 import { AGENTS } from './agents';
 import { Logo } from './brand/Logo';
@@ -16,7 +17,7 @@ import { makeMaterials } from './scene/materials';
 import { buildInteriors } from './scene/interiors';
 import { makePeople } from './scene/people';
 import { auditPlacement, type Zone, type Issue } from './scene/audit';
-import { createAtmosphere, deviceQuality, isQ, localMood, mergeStatic, pickQuality, QUALITY, type Mood, type Quality } from './scene/render';
+import { createAtmosphere, deviceQuality, isQ, localMood, makeEarlyCompiler, mergeStatic, pickQuality, QUALITY, type Mood, type Quality } from './scene/render';
 import { track } from '../lib/analytics';
 import { PROFILE, positioning } from '../data/profile';
 import { makeWorld, makeWalker, buildLift, buildBounds, FP, STOPS, type Box, type Input } from './scene/walk';
@@ -442,24 +443,8 @@ export default function Hero() {
     const CANCEL = new Error('cancel');
     (async () => {
       if (SECTIONS.includes(location.hash)) return location.replace(`/portfolio/${location.hash}`);
-      // Progreso de los módulos: este archivo ya ha llegado; quedan three.js y sus diez complementos.
-      let got = 1;
-      const load = <X,>(p: Promise<X>) => p.then((m) => (boot.set('modules', ++got / 12), m));
-      boot.set('modules', got / 12);
-      const THREE = await load(import('three'));
-      if (dead) return;
-      const [{ OrbitControls }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { mergeGeometries }, PassKit] = await Promise.all([
-        load(import('three/examples/jsm/controls/OrbitControls.js')),
-        load(import('three/examples/jsm/geometries/RoundedBoxGeometry.js')),
-        load(import('three/examples/jsm/postprocessing/EffectComposer.js')),
-        load(import('three/examples/jsm/postprocessing/RenderPass.js')),
-        load(import('three/examples/jsm/postprocessing/GTAOPass.js')),
-        load(import('three/examples/jsm/postprocessing/UnrealBloomPass.js')),
-        load(import('three/examples/jsm/postprocessing/OutputPass.js')),
-        load(import('three/examples/jsm/postprocessing/ShaderPass.js')),
-        load(import('three/examples/jsm/utils/BufferGeometryUtils.js')),
-        load(import('three/examples/jsm/postprocessing/Pass.js')),
-      ]);
+      const [THREE, { OrbitControls }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { mergeGeometries }, PassKit] = await loadEngine();
+      boot.set('modules', 1);
       if (dead) return;
       const host = wrap.current!;
       let renderer: T.WebGLRenderer;
@@ -472,6 +457,18 @@ export default function Hero() {
       let quality = pickQuality();
       let autoQ = !new URLSearchParams(location.search).has('q') && !isQ(localStorage.getItem('lstr:q'));
       renderer.setPixelRatio(Math.min(devicePixelRatio, QUALITY[quality].dpr));
+      // Tamaño definitivo desde el principio: cambiarlo con la GPU ya compilando la dejaba esperando ~0,35 s.
+      let sized = '';
+      const fit = () => {
+        const k = [host.clientWidth, host.clientHeight, renderer.getPixelRatio()].join();
+        if (k === sized) return false;
+        sized = k;
+        renderer.setSize(host.clientWidth, host.clientHeight, false);
+        return true;
+      };
+      fit();
+      renderer.capabilities.getMaxAnisotropy(); // se guarda: preguntarlo al subir la primera textura esperaba a la GPU
+      renderer.debug.checkShaderErrors = ach.dev; // leer el registro de cada programa bloquea; solo sirve en desarrollo
       renderer.shadowMap.enabled = true;
       renderer.shadowMap.type = THREE.PCFShadowMap;
       renderer.shadowMap.autoUpdate = false; // se actualiza a 30 Hz (el sol apenas se mueve; personas y coches a 30 Hz)
@@ -506,6 +503,8 @@ export default function Hero() {
       let stage = 0;
       const pause = async () => {
         boot.set('scene', Math.min(0.98, ++stage / STAGES));
+        // El controlador solo avanza el enlace de un programa cuando se le pregunta por él.
+        renderer.info.programs?.forEach((p) => (p as unknown as { isReady: () => boolean }).isReady());
         await new Promise<void>((r) => setTimeout(r, 0));
         if (!dead) return;
         renderer.dispose();
@@ -546,10 +545,108 @@ export default function Hero() {
       // Cielo HDR, sol, luz ambiente y ambientes (día, atardecer, noche).
       const atm = createAtmosphere(THREE, renderer, scene, kit.M, quality);
       atm.setMood(moodRef.current, true);
+      const early = makeEarlyCompiler(THREE, renderer, scene, camera);
+      // Postproceso: GTAO (solo perfil alto), bloom discreto solo para lo que emite por encima de 2.2, ACES y gradación.
+      const Q = QUALITY[quality];
+      const composer = new EffectComposer(
+        renderer,
+        new THREE.WebGLRenderTarget(1, 1, { samples: Q.samples, type: THREE.HalfFloatType, depthTexture: Q.ao ? new THREE.DepthTexture(1, 1, THREE.FloatType) : null }),
+      );
+      composer.addPass(new RenderPass(scene, camera));
+      // GTAO lee la profundidad que ya deja el render principal y reconstruye las normales a partir de ella:
+      // antes volvía a dibujar toda la escena con un material de normales (+700 draw calls por fotograma).
+      const ao = Q.ao ? new GTAOPass(scene, camera, 1, 1, { depthTexture: composer.readBuffer.depthTexture! }) : null;
+      if (ao) {
+        const aoRender = ao.render.bind(ao);
+        ao.render = (r, w, rb, ...rest) => {
+          // El composer alterna sus dos buffers: se usa la profundidad del que acaba de recibir la escena.
+          const d = rb.depthTexture;
+          if (d && ao.depthTexture !== d) {
+            ao.depthTexture = d;
+            ao.gtaoMaterial.uniforms.tDepth.value = d;
+            ao.pdMaterial.uniforms.tDepth.value = d;
+          }
+          aoRender(r, w, rb, ...rest);
+        };
+        ao.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.6, thickness: 0.8, scale: 1, samples: Q.aoSamples });
+        // La pasada de normales de la AO dibujaba también lo transparente que no escribe profundidad (barandillas y muros
+        // de vidrio, manchas de contacto, charcos de luz) como si fuera sólido: la AO se calculaba con las normales del
+        // vidrio y se aplicaba a lo que hay detrás (jardineras de las terrazas, macetas de las plantas), que se veía plano,
+        // como una sombra, y cambiaba con el ángulo. Aquí esas piezas se ocultan solo durante esa pasada.
+        type Vis = { _overrideVisibility: () => void; _visibilityCache: T.Object3D[] };
+        const av = ao as unknown as Vis;
+        const hideBase = av._overrideVisibility.bind(ao);
+        av._overrideVisibility = () => {
+          hideBase();
+          scene.traverseVisible((o) => {
+            const m = (o as T.Mesh).material as T.Material | T.Material[] | undefined;
+            if (o.userData.noAO || (m && [m].flat().every((x) => (x.transparent && !x.depthWrite) || !x.colorWrite))) {
+              o.visible = false;
+              av._visibilityCache.push(o);
+            }
+          });
+        };
+        // A media resolución: el filtro de ruido de la propia pasada disuelve la diferencia y cuesta ~4 veces menos.
+        const aoSize = ao.setSize.bind(ao);
+        ao.setSize = (w, h) => aoSize(Math.ceil(w / 2), Math.ceil(h / 2));
+        composer.addPass(ao);
+      }
+      const vol = Q.vol && ao ? makeVolumetric(THREE, PassKit, camera, atm.sun, () => ao.depthTexture ?? null) : null;
+      if (vol) {
+        composer.addPass(vol.pass);
+        atm.setVolumetric((c, k) => vol.set(c, QUALITY[quality].vol ? k : 0));
+      }
+      const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.3, 2.4);
+      // Limita los picos HDR antes del bloom (máx. 8 por canal, conservando el tono) y suaviza el umbral:
+      // un reflejo del sol de pocos píxeles ya no se convierte en un halo que tapa la planta entera.
+      bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace(
+        'vec4 texel = texture2D( tDiffuse, vUv );',
+        'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb *= min( 1.0, 8.0 / max( max( texel.r, max( texel.g, texel.b ) ), 1e-4 ) );',
+      );
+      bloom.materialHighPassFilter.uniforms.smoothWidth.value = 0.8;
+      bloom.enabled = Q.bloom;
+      composer.addPass(bloom);
+      const output = new OutputPass();
+      // Con sus opciones ya puestas (las fija al dibujar por primera vez), el programa definitivo también se adelanta.
+      Object.assign(output, { _outputColorSpace: renderer.outputColorSpace, _toneMapping: renderer.toneMapping });
+      output.material.defines = { SRGB_TRANSFER: '', NEUTRAL_TONE_MAPPING: '' };
+      composer.addPass(output);
+      const grade = new ShaderPass(atm.grade);
+      composer.addPass(grade);
+      // Postprocesado: sus programas también se enlazan en paralelo antes del primer fotograma (eran 2,3 s de bloqueo).
+      const compilePost = () => {
+        const s = new THREE.Scene();
+        const last = new THREE.Scene(); // la última pasada va al lienzo, no a una textura: es otro programa
+        const g = new THREE.PlaneGeometry(1, 1);
+        g.deleteAttribute('normal'); // como el cuadro de las pasadas: el atributo forma parte de la clave del programa
+        const seen = new Set<unknown>();
+        const add = (v: unknown) => {
+          if (Array.isArray(v)) return v.forEach(add);
+          if (!(v as T.Material)?.isMaterial || seen.has(v)) return;
+          seen.add(v);
+          const m = new THREE.Mesh(g, v as T.Material);
+          m.frustumCulled = false;
+          (v === grade.material ? last : s).add(m);
+        };
+        composer.passes.forEach((p) => p.enabled && (Object.values(p).forEach(add), (p as unknown as { materials?: T.Material[] }).materials?.forEach(add)));
+        const prev = renderer.getRenderTarget();
+        renderer.setRenderTarget(composer.readBuffer);
+        const done = renderer.compileAsync(s, camera);
+        renderer.setRenderTarget(null);
+        const screen = renderer.compileAsync(last, camera);
+        renderer.setRenderTarget(prev);
+        return Promise.all([done, screen]).catch(() => {});
+      };
+      const postReady = compilePost();
+      {
+        const { M } = kit;
+        early([M.ando(1, 1), M.oak(1, 1), M.ground('grass', 1, 1), M.hedge, M.graphite, M.alu, M.steel, M.pv, M.ceiling, M.darkGlass, M.rail, M.curtain(), M.wash]);
+      }
       await pause();
       const tree = (x: number, z: number, s: number, p: T.Object3D, y = 0) => archTree(kit, x, z, s, p, y);
       buildSite(kit, scene);
       buildStreets(kit, scene);
+      early();
       await pause();
 
       // Las plantas: cada una es un grupo que sale hacia delante.
@@ -579,6 +676,7 @@ export default function Hero() {
       scene.add(roof);
       buildRoof(kit, roof, FLOORS.length);
       const core = buildCore(kit, scene, FLOORS.length);
+      early();
       await pause();
 
       // Utilidades: pantallas dibujadas en canvas que se refrescan solas, y personas con articulaciones.
@@ -586,7 +684,7 @@ export default function Hero() {
         const cv = document.createElement('canvas');
         cv.width = w;
         cv.height = h;
-        const c = cv.getContext('2d')!;
+        const c = cv.getContext('2d', { willReadFrequently: true })!;
         const tex = new THREE.CanvasTexture(cv);
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = 4;
@@ -608,20 +706,25 @@ export default function Hero() {
         return o;
       };
       // Personajes (módulo people): mallas con esqueleto, tres niveles de detalle y vida ambiental propia.
-      const crowd = makePeople(THREE, mergeGeometries, anim, () => camera, quality === 'low' ? 8 : 16);
+      const crowd = makePeople(THREE, mergeGeometries, anim, () => camera, quality === 'low' ? 8 : 16, !ach.dev);
       const { person, stride } = crowd;
       await pause();
 
       // Interiores de cada planta (mobiliario, personas y pantallas) y su capa de detalle fino.
       const { details, lifesim: table } = buildInteriors({ THREE, M: kit.M, anim, RBox: RoundedBoxGeometry, screen, people: crowd }, floors);
+      early();
       await pause();
       const nLobby = scene.children.length; // recepción: lo que añaden buildLobby y buildReception
       const lobby = buildLobby(kit, scene, crowd);
+      const mirror = quality === 'high' ? makePlanarFloor(THREE, renderer, scene, lobby.floor, SLAB) : null;
       // Recepción coleccionable y azotea secreta. Lo que cambia con los logros (medallas, placa, azotea y fachada)
       // queda fuera de la fusión de geometrías para poder mostrarlo u ocultarlo.
       const rec = buildReception(kit, scene);
+      rec.medals.visible = false; // su acabado iridiscente tarda ~2 s en compilar y retenía la primera imagen
+      early();
       const lobbyObjs = scene.children.slice(nLobby);
       const top = buildRooftop(kit, scene, cuts, FLOORS.length);
+      early();
       rec.medals.visible = false;
       rec.hit.visible = top.hit.visible = false; // zonas de clic: no se dibujan, solo reciben el rayo
       top.set(false);
@@ -700,6 +803,7 @@ export default function Hero() {
       await pause();
       const lift = buildLift(kit, scene);
       const fence = buildBounds(kit, scene);
+      early();
       const world = makeWorld(THREE);
       world.fromScene(scene, new Set<T.Object3D>([...crowd.people.map((q) => q.g), rec.hit, top.hit, table.hit, top.skyline]), top.group);
       fence.forEach(world.add);
@@ -715,8 +819,10 @@ export default function Hero() {
       top.group.visible = false;
       // Distrito urbano: lo cercano ya está; el barrio, el skyline y la sierra se completan por etapas tras el primer fotograma.
       const city: City = buildCity(kit, scene, { quality, atm, crowd, merge: (g) => mergeGeometries(g, false) });
+      // El barrio no entra en la primera imagen: se construye y compila aparte y se incorpora cuando está listo.
+      scene.remove(city.root);
+      let district: 'building' | 'compiling' | 'ready' = 'building';
       await pause();
-      const mirror = quality === 'high' ? makePlanarFloor(THREE, renderer, scene, lobby.floor, SLAB) : null;
       let chosenNow = false;
       let flare = 0; // destello dorado de recepción al descubrir el primer secreto
       const sync = () => {
@@ -991,7 +1097,9 @@ export default function Hero() {
 
       type Key = { t: T.Vector3; s: T.Spherical; fov: number };
       let tween: { a: Key; b: Key; k: number; dur: number; then: () => void } | null = null;
+      let endIntro: (() => void) | null = null;
       const go = (t: T.Vector3, s: T.Spherical, fov: number, dur: number, then: () => void) => {
+        endIntro?.(); // otra orden durante la presentación la da por terminada: si no, «Saltar intro» se quedaba en pantalla
         const a = { t: controls.target.clone(), s: new THREE.Spherical().setFromVector3(v.copy(camera.position).sub(controls.target)), fov: camera.fov };
         const b = { t, s: s.clone(), fov };
         while (b.s.theta - a.s.theta > Math.PI) b.s.theta -= 2 * Math.PI; // gira por el lado corto
@@ -1018,7 +1126,8 @@ export default function Hero() {
         skipIntro.current = introSkip;
         setIntro(true);
         for (const ev of ['pointerdown', 'wheel', 'keydown', 'touchstart']) addEventListener(ev, introSkip, { passive: true });
-        go(endT, endS, camera.fov, 5, () => {
+        const done = () => {
+          endIntro = null;
           introOn = false;
           skipIntro.current = null;
           setIntro(false);
@@ -1027,7 +1136,12 @@ export default function Hero() {
             localStorage.setItem('lstr:intro', '1');
           } catch {}
           track('intro', { result: introSkipped ? 'skipped' : 'completed' });
-        });
+        };
+        go(endT, endS, camera.fov, 5, done);
+        endIntro = () => {
+          introSkipped = true;
+          done();
+        };
       }
       const lightsOf = floors.map((g) => {
         const l: T.PointLight[] = [];
@@ -1818,69 +1932,6 @@ export default function Hero() {
       renderer.domElement.addEventListener('pointerup', onUp);
       renderer.domElement.addEventListener('pointermove', onMove);
 
-      // Postproceso: GTAO (solo perfil alto), bloom discreto solo para lo que emite por encima de 2.2, ACES y gradación.
-      const Q = QUALITY[quality];
-      const composer = new EffectComposer(
-        renderer,
-        new THREE.WebGLRenderTarget(1, 1, { samples: Q.samples, type: THREE.HalfFloatType, depthTexture: Q.ao ? new THREE.DepthTexture(1, 1, THREE.FloatType) : null }),
-      );
-      composer.addPass(new RenderPass(scene, camera));
-      // GTAO lee la profundidad que ya deja el render principal y reconstruye las normales a partir de ella:
-      // antes volvía a dibujar toda la escena con un material de normales (+700 draw calls por fotograma).
-      const ao = Q.ao ? new GTAOPass(scene, camera, 1, 1, { depthTexture: composer.readBuffer.depthTexture! }) : null;
-      if (ao) {
-        const aoRender = ao.render.bind(ao);
-        ao.render = (r, w, rb, ...rest) => {
-          // El composer alterna sus dos buffers: se usa la profundidad del que acaba de recibir la escena.
-          const d = rb.depthTexture;
-          if (d && ao.depthTexture !== d) {
-            ao.depthTexture = d;
-            ao.gtaoMaterial.uniforms.tDepth.value = d;
-            ao.pdMaterial.uniforms.tDepth.value = d;
-          }
-          aoRender(r, w, rb, ...rest);
-        };
-        ao.updateGtaoMaterial({ radius: 0.42, distanceExponent: 1.6, thickness: 0.8, scale: 1, samples: Q.aoSamples });
-        // La pasada de normales de la AO dibujaba también lo transparente que no escribe profundidad (barandillas y muros
-        // de vidrio, manchas de contacto, charcos de luz) como si fuera sólido: la AO se calculaba con las normales del
-        // vidrio y se aplicaba a lo que hay detrás (jardineras de las terrazas, macetas de las plantas), que se veía plano,
-        // como una sombra, y cambiaba con el ángulo. Aquí esas piezas se ocultan solo durante esa pasada.
-        type Vis = { _overrideVisibility: () => void; _visibilityCache: T.Object3D[] };
-        const av = ao as unknown as Vis;
-        const hideBase = av._overrideVisibility.bind(ao);
-        av._overrideVisibility = () => {
-          hideBase();
-          scene.traverseVisible((o) => {
-            const m = (o as T.Mesh).material as T.Material | T.Material[] | undefined;
-            if (o.userData.noAO || (m && [m].flat().every((x) => (x.transparent && !x.depthWrite) || !x.colorWrite))) {
-              o.visible = false;
-              av._visibilityCache.push(o);
-            }
-          });
-        };
-        // A media resolución: el filtro de ruido de la propia pasada disuelve la diferencia y cuesta ~4 veces menos.
-        const aoSize = ao.setSize.bind(ao);
-        ao.setSize = (w, h) => aoSize(Math.ceil(w / 2), Math.ceil(h / 2));
-        composer.addPass(ao);
-      }
-      const vol = Q.vol && ao ? makeVolumetric(THREE, PassKit, camera, atm.sun, () => ao.depthTexture ?? null) : null;
-      if (vol) {
-        composer.addPass(vol.pass);
-        atm.setVolumetric((c, k) => vol.set(c, QUALITY[quality].vol ? k : 0));
-      }
-      const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.3, 2.4);
-      // Limita los picos HDR antes del bloom (máx. 8 por canal, conservando el tono) y suaviza el umbral:
-      // un reflejo del sol de pocos píxeles ya no se convierte en un halo que tapa la planta entera.
-      bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace(
-        'vec4 texel = texture2D( tDiffuse, vUv );',
-        'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb *= min( 1.0, 8.0 / max( max( texel.r, max( texel.g, texel.b ) ), 1e-4 ) );',
-      );
-      bloom.materialHighPassFilter.uniforms.smoothWidth.value = 0.8;
-      bloom.enabled = Q.bloom;
-      composer.addPass(bloom);
-      composer.addPass(new OutputPass());
-      const grade = new ShaderPass(atm.grade);
-      composer.addPass(grade);
       atm.attach(bloom, grade.material.uniforms as typeof atm.grade.uniforms);
       // Calidad adaptativa. Mide el intervalo real entre fotogramas en ventanas de 0,5 s (sin contar transiciones ni
       // tirones sueltos). Si no llega a ~52 fps baja la escala de render un paso; con la escala mínima, un perfil
@@ -1954,10 +2005,13 @@ export default function Hero() {
           }
         } else good = 0;
       };
+      let placed = false;
       const resize = () => {
-        renderer.setSize(host.clientWidth, host.clientHeight, false);
-        composer.setPixelRatio(renderer.getPixelRatio());
-        composer.setSize(host.clientWidth, host.clientHeight);
+        if (fit() || !placed) {
+          placed = true;
+          composer.setPixelRatio(renderer.getPixelRatio());
+          composer.setSize(host.clientWidth, host.clientHeight);
+        }
         camera.aspect = host.clientWidth / host.clientHeight;
         camera.updateProjectionMatrix();
         // Al cambiar el tamaño se recalcula el encuadre del nivel actual (fuera, solo si el visitante no lo ha movido).
@@ -2012,33 +2066,12 @@ export default function Hero() {
       // medallas, tapas…), en tandas. Abrir una planta por primera vez ya no congela la imagen.
       // Los programas dependen del destino: sin él, compileAsync preparaba la variante con tone mapping y salida sRGB
       // (la del lienzo), que nunca se usa, y el primer fotograma recompilaba todo de forma síncrona para el composer.
-      const compile = () => {
+      const compile = (root: T.Object3D = scene) => {
         const prev = renderer.getRenderTarget();
         renderer.setRenderTarget(composer.readBuffer);
-        const done = renderer.compileAsync(scene, camera);
+        const done = renderer.compileAsync(root, camera, scene);
         renderer.setRenderTarget(prev);
         return done;
-      };
-      // Postprocesado: sus programas también se enlazan en paralelo antes del primer fotograma (eran 2,3 s de bloqueo).
-      const compilePost = () => {
-        const s = new THREE.Scene();
-        const g = new THREE.PlaneGeometry(1, 1);
-        g.deleteAttribute('normal'); // como el cuadro de las pasadas: el atributo forma parte de la clave del programa
-        const seen = new Set<unknown>();
-        const add = (v: unknown) => {
-          if (Array.isArray(v)) return v.forEach(add);
-          if (!(v as T.Material)?.isMaterial || seen.has(v)) return;
-          seen.add(v);
-          const m = new THREE.Mesh(g, v as T.Material);
-          m.frustumCulled = false;
-          s.add(m);
-        };
-        composer.passes.forEach((p) => p.enabled && (Object.values(p).forEach(add), (p as unknown as { materials?: T.Material[] }).materials?.forEach(add)));
-        const prev = renderer.getRenderTarget();
-        renderer.setRenderTarget(composer.readBuffer);
-        const done = renderer.compileAsync(s, camera);
-        renderer.setRenderTarget(prev);
-        return done.catch(() => {});
       };
       const warmUp = () => {
         const hidden: T.Object3D[] = [];
@@ -2188,7 +2221,12 @@ export default function Hero() {
           lightsOf[i].forEach((l) => (l.intensity *= lit[i] * breathe));
         });
         if (!rm) anim.forEach((a) => a(clock.elapsedTime + T0));
-        if (!first && !city.step() && !cityDone) {
+        if (!first && district === 'building' && !city.step()) {
+          district = 'compiling';
+          compile(city.root).catch(() => {}).then(() => (district = 'ready'));
+        }
+        if (district === 'ready' && !cityDone) {
+          scene.add(city.root);
           cityDone = true;
           performance.mark('lstr:city-done');
           // Briznas 3D del césped (solar y bulevar): se colocan ya con todo el entorno construido.
@@ -2241,6 +2279,7 @@ export default function Hero() {
           first = false;
           boot.set('frame', 1);
           setReady(true);
+          crowd.wake();
         }
 
         // Rótulos HTML a la derecha de cada planta, como un directorio de oficinas (recepción, a la izquierda).
@@ -2260,6 +2299,7 @@ export default function Hero() {
           el.style.opacity = hideL ? '0' : '1';
           el.style.pointerEvents = hideL ? 'none' : '';
           el.tabIndex = hideL ? -1 : 0;
+          el.style.visibility = hideL ? 'hidden' : ''; // invisible también para los lectores de pantalla
         });
         // Puntos interactivos de la planta abierta, pegados a su objeto.
         if (opened >= 0)
@@ -2369,7 +2409,13 @@ export default function Hero() {
       };
       // Antes del primer fotograma: shaders compilados en paralelo (KHR_parallel_shader_compile) mientras las texturas
       // de lo visible suben a la GPU en tandas cortas. Sin esto, el primer render lo hacía todo en una tarea de 0,8-1,5 s.
-      const shaders = Promise.all([compile().catch(() => {}), compilePost()]);
+      // Solo lo visible: lo oculto (medallas, detalle de interiores, azotea) lo prepara warmUp después.
+      const unseen: [T.Object3D, T.Object3D][] = [];
+      scene.traverseVisible((o) => o.children.forEach((c) => !c.visible && unseen.push([o, c])));
+      unseen.forEach(([p, c]) => p.remove(c));
+      const visibleReady = compile();
+      unseen.forEach(([p, c]) => p.add(c));
+      const shaders = Promise.all([visibleReady.catch(() => {}), postReady]);
       const progs = renderer.info.programs as unknown as { isReady: () => boolean }[];
       const linked = setInterval(() => boot.set('shaders', progs.filter((p) => p.isReady()).length / Math.max(1, progs.length)), 60);
       const texs = new Set<T.Texture>();
@@ -2378,11 +2424,17 @@ export default function Hero() {
           for (const v of Object.values(m)) if (v?.isTexture && !v.isVideoTexture && !v.isRenderTargetTexture) texs.add(v);
       });
       let nt = 0;
+      let slice = performance.now();
       for (const t of texs) {
         if (dead) return clearInterval(linked);
         renderer.initTexture(t);
         boot.set('textures', nt / texs.size);
-        if (++nt % 6 === 0) await new Promise<void>((r) => setTimeout(r, 0));
+        nt++;
+        // Cede el hilo por tiempo, no por número: cada cesión cuesta ~5 ms y eran unas 60.
+        if (performance.now() - slice > 14) {
+          await new Promise<void>((r) => setTimeout(r, 0));
+          slice = performance.now();
+        }
       }
       boot.set('textures', 1);
       await shaders;
@@ -2505,8 +2557,12 @@ export default function Hero() {
     };
   }, []);
   useEffect(() => {
-    if (kbd.current && !fpOn) (open >= 0 ? title.current : labels.current[lastOpen.current])?.focus({ preventScroll: true });
+    const last = lastOpen.current;
     if (open >= 0) lastOpen.current = open;
+    if (!kbd.current || fpOn) return;
+    // Un instante después: el rótulo vuelve a ser visible (y enfocable) en el siguiente fotograma.
+    const id = setTimeout(() => (open >= 0 ? title.current : labels.current[last])?.focus({ preventScroll: true }), 80);
+    return () => clearTimeout(id);
   }, [open, fpOn]);
   // Joystick táctil: dirección normalizada; empujado hasta el borde, corre.
   const joy = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -2533,7 +2589,7 @@ export default function Hero() {
   const pbtn = (primary: boolean) =>
     `inline-flex min-h-11 items-center whitespace-nowrap rounded-[3px] px-3.5 text-[14px] font-medium transition-colors duration-200 disabled:opacity-40 ${primary ? 'bg-accent text-carbon hover:bg-bone' : 'hover:bg-bone/12'}`;
   return (
-    <section aria-label="Edificio 3D" data-immersive={fpOn || !!z || present} ref={wrap} className={`relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[linear-gradient(#3c4c7a_0%,#c98a68_55%,#544438_100%)] text-[#111111] active:cursor-grabbing`}>
+    <section aria-label="Edificio 3D" inert={!ready && !failed} data-immersive={fpOn || !!z || present} ref={wrap} className={`relative min-h-0 flex-1 w-full cursor-grab overflow-hidden bg-[linear-gradient(#3c4c7a_0%,#c98a68_55%,#544438_100%)] text-[#111111] active:cursor-grabbing`}>
       {VIEWS.map((fl, i) => (i === 5 && !chosen) || failed ? null : (
         <button
           key={fl.name}

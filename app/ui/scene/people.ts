@@ -125,7 +125,7 @@ export type Person = {
   feet: T.Bone[];
   lod: T.LOD;
   // nod: cabeceo añadido a la cabeza; tilt: inclinación lateral del torso; wt: reparto del peso entre piernas (-1…1, null = deriva propia).
-  st: { lean: number; pitch: number; yaw: number; hp: number; hy: number; ik: (Ik | null)[]; arms: boolean; seated: boolean; seed: number; hi: number; nod: number; tilt: number; wt: number | null };
+  st: { lean: number; pitch: number; yaw: number; hp: number; hy: number; ik: (Ik | null)[]; arms: boolean; seated: boolean; seed: number; hi: number; nod: number; tilt: number; wt: number | null; mid?: boolean };
 };
 
 // ---------- utilidades numéricas ----------
@@ -544,7 +544,9 @@ const torsoAt = (y: number, f: boolean) => {
 type Lv = 0 | 1 | 2;
 type Shade = { c: T.Color; m: V3 };
 
-export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => void)[], cam: () => T.Camera | null, near0 = 16) {
+export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => void)[], cam: () => T.Camera | null, near0 = 16, lazy = false) {
+  // lazy: las mallas lejanas se generan después de la primera imagen, una por fotograma (en ella miden unos píxeles).
+  const queue: (() => void)[] = [];
   // ---------- avatares bajo demanda ----------
   type Av = { geo: T.BufferGeometry; mat: T.MeshStandardMaterial; piv: T.Vector3[]; k: number };
   const avatars = new Map<string, Promise<Av>>();
@@ -1449,30 +1451,37 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
     const lod = new THREE.LOD();
     g.add(lod);
     g.updateWorldMatrix(true, true);
-    let bindM: T.Matrix4 | undefined;
+    // Enlace en la pose de reposo, fijado ahora: las mallas pueden generarse mucho después, con la persona ya sentada.
+    sk.calculateInverses();
+    const bindM = lod.matrixWorld.clone();
     const mk = (lv: Lv) => {
       const m = new THREE.SkinnedMesh(build(look, lv), mat);
       m.castShadow = true;
       m.receiveShadow = lv < 2;
       lod.add(m);
       m.updateWorldMatrix(true, false);
-      if (bindM) m.bind(sk, bindM);
-      else {
-        m.bind(sk);
-        bindM = m.bindMatrix.clone();
-      }
+      m.bind(sk, bindM);
       lod.remove(m);
       return m;
     };
-    lod.addLevel(mk(1), 0, 0.15);
-    lod.addLevel(mk(2), 13, 0.15);
+    const mkFar = () => {
+      if (!lod.levels.length) lod.addLevel(mk(2), 0, 0.15);
+    };
+    if (lazy && people.length) queue.push(mkFar);
+    else mkFar(); // la primera persona se monta ya: con ella se adelanta el shader de todas
+    // el nivel medio se construye cuando alguien se acerca (mkMid): de lejos no se ve
     const p: Person = {
       g, id, look, s, root: bones[0], spine: bones[1], chest: bones[2], head: bones[3], eyes: bones[4], arms, elbows, hands, legs, knees, feet, lod,
       st: { lean: 0, pitch: 0, yaw: 0, hp: 0, hy: 0, ik: [null, null], arms: true, seated: false, seed: hash(look.face, 3, 9) * 100, hi: 0, nod: 0, tilt: 0, wt: null },
     };
-    (p as Person & { up: () => void }).up = () => void upgrade(p, order).catch(() => {});
+    (p as Person & { up: () => void }).up = () => void (mkFar(), upgrade(p, order)).catch(() => {});
+    (p as Person & { mkMid: () => void }).mkMid = () => {
+      mkFar();
+      lod.levels[lod.levels.length - 1].distance = 13;
+      lod.addLevel(mk(1), 0, 0.15);
+    };
     (p as Person & { mkHi: () => void }).mkHi = () => {
-      lod.levels[0].distance = 3.6;
+      if (lod.levels.length > 1) lod.levels[0].distance = 3.6;
       lod.addLevel(mk(0), 0, 0.15);
     };
     people.push(p);
@@ -1733,6 +1742,7 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
   // ---------- vida: respiración, parpadeo, mirada, posturas, tecleo, ratón, ajustar auriculares ----------
   let last = 0;
   let frame = 0;
+  let awake = false; // hasta el primer fotograma la cámara no está en su sitio: nadie está «cerca»
   let live = false; // los avatares esperan a que la escena esté completa: no compiten con la primera imagen
   const wp = new THREE.Vector3();
   const cp = new THREE.Vector3();
@@ -1751,6 +1761,7 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
     last = t;
     frame++;
     const c = cam();
+    if (awake) queue.shift()?.();
     if (c) c.getWorldPosition(cp);
     let budget = 1;
     for (const p of people) {
@@ -1759,6 +1770,14 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
       // De lejos (nivel de detalle más bajo) basta con actualizar uno de cada tres fotogramas.
       if (p.lod.getCurrentLevel() === p.lod.levels.length - 1 && (frame + (k | 0)) % 3) continue;
       // nivel alto bajo demanda, cuando la cámara se acerca
+      if (c && awake && !st.mid && !st.hi && budget > 0) {
+        p.g.getWorldPosition(wp);
+        if (wp.distanceTo(cp) < 14) {
+          (p as Person & { mkMid: () => void }).mkMid();
+          st.mid = true;
+          budget--;
+        }
+      }
       if (c && !st.hi && budget > 0 && live) {
         p.g.getWorldPosition(wp);
         if (wp.distanceTo(cp) < near0) {
@@ -1859,6 +1878,7 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
   });
 
   return { person, stride, sit, stand, lookAt, reach, hold, duo, people, 
+    wake: () => void (awake = true),
     start: () => {
       live = true;
       if (near0 < 16) return;

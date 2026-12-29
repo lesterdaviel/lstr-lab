@@ -336,6 +336,82 @@ void main(){
   };
 }
 
+const isPlain = (THREE: Three) => (m: T.MeshStandardMaterial) =>
+  m.type === 'MeshStandardMaterial' && !m.transparent && !m.map && !m.normalMap && !m.roughnessMap && !m.alphaTest && !m.vertexColors && !m.flatShading && !m.userData.live && !m.emissiveMap && m.emissive.getHex() === 0 && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
+
+// Compilación adelantada: mientras la CPU construye la escena, la GPU ya enlaza los programas de lo construido. Un shader
+// depende del número de luces, así que se compila contra una escena testigo con las mismas que tendrá la definitiva
+// (1 sol, 1 ambiente, POINTS puntuales y SPOTS focos). Si el recuento cambiara, solo se perdería el adelanto.
+const POINTS = 5;
+const SPOTS = 5;
+export function makeEarlyCompiler(THREE: Three, renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
+  const stage = new THREE.Scene();
+  stage.fog = scene.fog;
+  const sun = new THREE.DirectionalLight();
+  sun.castShadow = true;
+  stage.add(sun, new THREE.HemisphereLight());
+  for (let i = 0; i < POINTS; i++) stage.add(new THREE.PointLight());
+  for (let i = 0; i < SPOTS; i++) stage.add(new THREE.SpotLight());
+  const dark = stage.clone(); // el mapa de sombras se dibuja sin niebla ni entorno, y eso cambia el programa
+  dark.fog = null;
+  const rt = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+  const plain = isPlain(THREE);
+  const seen = new Set<string>();
+  const flat = new THREE.MeshStandardMaterial({ vertexColors: true });
+  // Las sombras usan su propio material por variante (recorte, instancias, esqueleto): también se adelanta.
+  const flip = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide } as Record<number, T.Side>;
+  const run = (o: T.Mesh, m: T.Material, tag: string) => {
+    const g = o.geometry.attributes;
+    const s = m as T.MeshPhysicalMaterial;
+    const key = [tag, m.type, m.customProgramCacheKey(), m.side, m.transparent, m.alphaTest, m.vertexColors, m.alphaToCoverage, !!s.map, !!s.normalMap, !!s.roughnessMap, !!s.metalnessMap, !!s.aoMap, !!s.emissiveMap, !!s.bumpMap, !!s.alphaMap, (s.iridescence ?? 0) > 0, m.type === 'ShaderMaterial' && m.uuid, (s.clearcoat ?? 0) > 0, (s.anisotropy ?? 0) > 0, !!g.uv, !!g.normal, !!g.color, (o as T.InstancedMesh).isInstancedMesh, !!(o as T.InstancedMesh).instanceColor, (o as T.SkinnedMesh).isSkinnedMesh].join('|');
+    if (seen.has(key)) return;
+    seen.add(key);
+    const keep = o.material;
+    o.material = m;
+    renderer.compile(o, camera, tag === 'd' ? dark : stage);
+    o.material = keep;
+  };
+  const cube = new THREE.BoxGeometry();
+  // base: materiales conocidos de antemano; se piden antes de construir nada, para que la GPU no espere a la CPU.
+  return (base: T.Material[] = []) => {
+    stage.environment = scene.environment;
+    const prev = renderer.getRenderTarget();
+    renderer.setRenderTarget(rt);
+    const visit = (ob: T.Object3D) => {
+      const o = ob as T.Mesh;
+      const m = o.material as T.MeshStandardMaterial;
+      if (!o.isMesh || !m || Array.isArray(m)) return;
+      if (m.isMeshStandardMaterial) o.receiveShadow = true;
+      const solo = (o as T.InstancedMesh).isInstancedMesh || (o as T.SkinnedMesh).isSkinnedMesh;
+      if (solo || !plain(m) || o.userData.dynamic || m.side !== THREE.FrontSide) run(o, m, 'c'); // lo liso y quieto se funde después con color por vértice
+      if (o.castShadow && m.visible && m.type !== 'ShaderMaterial') {
+        const cut = m.alphaTest > 0 || m.alphaToCoverage;
+        run(o, new THREE.MeshDepthMaterial({ side: m.shadowSide ?? flip[m.side], alphaTest: m.alphaToCoverage ? 0.5 : m.alphaTest, map: cut || m.map ? m.map : null }), 'd');
+      }
+    };
+    for (const m of base) {
+      const o = new THREE.Mesh(cube, m);
+      o.castShadow = !m.transparent;
+      visit(o);
+    }
+    scene.traverseVisible(visit);
+    if (!seen.has('flat')) {
+      seen.add('flat');
+      const g = new THREE.BoxGeometry();
+      g.setAttribute('color', g.attributes.normal);
+      g.deleteAttribute('uv');
+      for (const side of [THREE.FrontSide, THREE.DoubleSide]) {
+        const m = flat.clone();
+        m.side = side;
+        const o = new THREE.Mesh(g, m);
+        o.receiveShadow = true;
+        renderer.compile(o, camera, stage);
+      }
+    }
+    renderer.setRenderTarget(prev);
+  };
+}
+
 // Fusiona por material toda la geometría que no se mueve (paredes, mobiliario, árboles...).
 // Lo animado se detecta muestreando las animaciones durante t0 segundos: lo que cambia se queda como estaba.
 // Cada fusión cuelga de su raíz (planta, cubierta, terraza o escena) para que abrir plantas siga funcionando.
@@ -345,21 +421,35 @@ export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) =
   scene.traverse((o) => all.push(o));
   // Todo lo iluminado recibe sombras: mezclar unos que sí y otros que no duplicaba casi cada programa y partía los lotes.
   all.forEach((o) => ((o as T.Mesh).material as T.MeshStandardMaterial)?.isMeshStandardMaterial && (o.receiveShadow = true));
-  const st = (o: T.Object3D) => [...o.position.toArray(), ...o.quaternion.toArray(), ...o.scale.toArray(), +o.visible];
-  const base = all.map(st);
+  // Sin asignar memoria: se comparan ~5000 objetos por muestra, y era lo más lento de construir la escena.
+  const base = new Float64Array(all.length * 11);
+  all.forEach((o, i) => {
+    o.position.toArray(base as unknown as number[], i * 11);
+    o.quaternion.toArray(base as unknown as number[], i * 11 + 3);
+    o.scale.toArray(base as unknown as number[], i * 11 + 7);
+    base[i * 11 + 10] = +o.visible;
+  });
+  const E = 1e-6;
+  const moved = (o: T.Object3D, i: number) => {
+    const k = i * 11, p = o.position, q = o.quaternion, s = o.scale;
+    return (
+      Math.abs(p.x - base[k]) > E || Math.abs(p.y - base[k + 1]) > E || Math.abs(p.z - base[k + 2]) > E ||
+      Math.abs(q.x - base[k + 3]) > E || Math.abs(q.y - base[k + 4]) > E || Math.abs(q.z - base[k + 5]) > E || Math.abs(q.w - base[k + 6]) > E ||
+      Math.abs(s.x - base[k + 7]) > E || Math.abs(s.y - base[k + 8]) > E || Math.abs(s.z - base[k + 9]) > E || +o.visible !== base[k + 10]
+    );
+  };
   const moving = new Set<T.Object3D>();
   for (let t = 0; t < t0; t += 0.5) {
     if (t % 4 === 0) await pause();
     anim.forEach((a) => a(t));
-    all.forEach((o, i) => !moving.has(o) && st(o).some((v, j) => Math.abs(v - base[i][j]) > 1e-6) && moving.add(o));
+    all.forEach((o, i) => !moving.has(o) && moved(o, i) && moving.add(o));
   }
   anim.forEach((a) => a(t0));
 
   // Los materiales lisos y opacos (sin mapas, sin emisión, sin shader propio) que comparten acabado se funden en uno con
   // el color en los vértices: cientos de grises, negros y lacas distintos pasan a unos pocos lotes por planta.
   const flats = new Map<string, T.MeshStandardMaterial>();
-  const plain = (m: T.MeshStandardMaterial) =>
-    m.type === 'MeshStandardMaterial' && !m.transparent && !m.map && !m.normalMap && !m.roughnessMap && !m.alphaTest && !m.vertexColors && !m.flatShading && !m.userData.live && (!m.emissiveMap && m.emissive.getHex() === 0) && m.onBeforeCompile === THREE.Material.prototype.onBeforeCompile;
+  const plain = isPlain(THREE);
   const flatOf = (m: T.MeshStandardMaterial) => {
     const q = (v: number) => Math.round(v * 12) / 12;
     const k = [q(m.roughness), q(m.metalness), m.side].join('|');
