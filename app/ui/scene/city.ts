@@ -3,6 +3,7 @@ import { tools, tree, bush, grasses, type Kit } from './architecture';
 import type { People } from './people';
 import { QUALITY, type Quality } from './render';
 import { carBody } from './carbody';
+import { kelvin } from './materials';
 
 type Three = typeof import('three');
 type AtmP = { lamps: number; win: number; horizon: T.Color; mtn: T.Color; fogD: number; dir: T.Vector3 };
@@ -101,10 +102,14 @@ const facade = (THREE: Three, f: Fac, R: number) => {
     c.globalAlpha = 1;
   };
   const glow = (x: number, y: number, w: number, h: number, col: string, k = 1) => {
+    // Cada ventana con su nivel y su temperatura, y solo un leve descenso hacia el suelo. El azar sale de la posición y no
+    // de rnd(): gastar números de esa serie cambiaría la distribución de la ciudad.
+    const hs = (a: number) => Math.abs(Math.sin(x * 12.9898 + y * 78.233 + a) * 43758.5453) % 1;
+    if (f !== 'shop') col = (f === 'glass' || f === 'office' ? ['#ffd9ae', '#ffe6cb', '#fff0de', '#e6ecfa'] : ['#ffbf80', '#ffcd96', '#ffdcb2', '#ffe8cc'])[Math.floor(hs(1.7) * 4)];
     const g = e.createLinearGradient(0, y, 0, y + h);
     g.addColorStop(0, col);
-    g.addColorStop(1, `rgba(0,0,0,${0.35 * k})`);
-    e.globalAlpha = k;
+    g.addColorStop(1, `#${new THREE.Color(col).multiplyScalar(0.6).getHexString()}`);
+    e.globalAlpha = k * (f === 'shop' ? 0.85 : 0.4 + 0.6 * hs(9.1));
     e.fillStyle = g;
     e.fillRect(x, y, w, h);
     e.globalAlpha = 1;
@@ -680,7 +685,7 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
   scene.add(root);
   const mats = {} as Record<Fac, T.MeshStandardMaterial>;
   const tints: [Fac, string][] = [];
-  const winK: Partial<Record<Fac, number>> = { shop: 1.15, glass: 0.9 };
+  const winK: Partial<Record<Fac, number>> = { shop: 0.6, glass: 0.4, office: 0.45 };
   const facMat = (f: Fac) => (mats[f] ??= facade(THREE, f, f === 'shop' ? R : R));
   const ochre = () => {
     const m = facMat('stucco').clone();
@@ -1357,12 +1362,13 @@ export function buildCity(k: Kit, scene: T.Scene, o: { quality: Quality; atm: At
   };
 
   // Ventanas encendidas, farolas y faros siguen al ambiente.
+  const washC = kelvin(THREE, 3000);
   o.atm.on((p) => {
-    for (const f of Object.keys(mats) as Fac[]) mats[f].emissiveIntensity = p.win * (winK[f] ?? 1) * 1.1;
-    stuccoVars.forEach((m) => (m.emissiveIntensity = p.win * 1.1));
+    for (const f of Object.keys(mats) as Fac[]) mats[f].emissiveIntensity = p.win * (winK[f] ?? 0.7) * 1.1;
+    stuccoVars.forEach((m) => (m.emissiveIntensity = p.win * 0.77));
     const n = Math.max(0, Math.min(1, (p.lamps - 0.3) / 1.1));
     (lampPools.material as T.MeshBasicMaterial).opacity = n * 0.5;
-    M.wash.opacity = n * 0.62;
+    M.wash.color.copy(washC).multiplyScalar(n * 4.5);
     (carPools.material as T.MeshBasicMaterial).opacity = n * 0.4;
     VK.head.emissiveIntensity = 0.3 + n * 3.2;
     VK.tail.emissiveIntensity = 0.2 + n * 2;

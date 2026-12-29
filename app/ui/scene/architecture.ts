@@ -2,7 +2,7 @@ import type * as T from 'three';
 import type { People } from './people';
 import { buildSign, titanium, drawMark } from './brand3d';
 import { WORDMARK, MONOGRAM } from '../brand/marks';
-import type { Materials } from './materials';
+import { kelvin, type Materials } from './materials';
 
 type Three = typeof import('three');
 
@@ -679,15 +679,18 @@ export function buildFloorShell(k: Kit, g: T.Group, f: number, n: number) {
   // Techo interior con luminarias lineales y luz cálida.
   plane(W - 0.2, D - 0.2, M.ceiling, 0, FH - RT - 0.004, 0, cut, Math.PI / 2);
   for (const z of [-D / 4, D / 4]) blk(W - 1, 0.012, 0.05, M.warm, 0, FH - RT - 0.016, z, cut, false);
-  // Temperatura por uso: descanso 3000 K (LIFE//SIM), oficinas 4000 K, laboratorio 4500 K.
-  const lamp = new THREE.SpotLight(['#ffb46b', '#ffd1a3', '#ffd1a3', '#ffdbba'][f] ?? '#ffd1a3', 3.6, 7, 1.35, 0.75, 2);
+  // Temperatura e intensidad por planta: LIFE//SIM 4000 K, Dota 5000 K (neutra), Agentes 4500 K, laboratorio 4000 K. La
+  // intensidad compensa el suelo (moqueta oscura frente a microcemento claro). Caída 1/d, la de una luminaria lineal que
+  // recorre la sala: el centro no se quema y las esquinas no quedan a oscuras.
+  const [K, I] = ([[4000, 1.7], [5000, 2.3], [4500, 1.1], [4000, 1.2]] as const)[f] ?? [4000, 1.2];
+  const lamp = new THREE.SpotLight(kelvin(THREE, K), I, 7, 1.4, 0.5, 1);
   lamp.position.set(0, FH - RT - 0.06, 0.3);
   lamp.target.position.set(0, 0, 0.3);
   g.add(lamp, lamp.target);
-  if (f === 1 || f === 2) {
-    // Luz fría que devuelven los monitores sobre mesas y caras.
-    const mon = new THREE.PointLight('#9cc2ff', 1.2, 3.2, 2);
-    mon.position.set(-0.4, 0.85, -0.5);
+  if (f === 2) {
+    // Luz fría que devuelven los monitores sobre mesas y caras: por encima de las cabezas, nunca a ras de la mesa.
+    const mon = new THREE.PointLight('#c4d8ff', 0.3, 2.6, 2);
+    mon.position.set(0.3, 1.5, -0.6);
     g.add(mon);
   }
 
@@ -838,10 +841,11 @@ export function buildCore(k: Kit, scene: T.Object3D, n: number) {
   blk(w + 0.06, 0.12, d + 0.06, M.concrete(w, d), x, H, z, scene);
   blk(w + 0.08, 0.025, d + 0.08, M.graphite, x, H + 0.12, z, scene);
   // Proyectores al pie del núcleo: bañan el hormigón visto de abajo arriba y dejan leer el rótulo de noche.
-  plane(w * 0.95, H * 0.62, M.wash, x, LOBBY.H + 0.1 + H * 0.31, fz + 0.012, scene);
-  plane(d * 0.6, H * 0.8, M.wash, x - w / 2 - 0.012, H * 0.4, z, scene, 0, -Math.PI / 2);
-  plane(w * 0.9, 1.5, M.wash, x, H - 1.35 + 0.35, fz + 0.014, scene);
-  plane(w * 0.9, 1.5, M.wash, x, H - 1.35 + 0.35, z - d / 2 - 0.012, scene, 0, Math.PI);
+  // Un solo paño por cara, de la base a la coronación: con dos superpuestos quedaba un corte horizontal bajo el rótulo.
+  const wy = LOBBY.H + 0.02;
+  plane(w, H - wy, M.wash, x, (H + wy) / 2, fz + 0.012, scene);
+  plane(d, H, M.wash, x - w / 2 - 0.012, H / 2, z, scene, 0, -Math.PI / 2);
+  plane(w, H, M.wash, x, H / 2, z - d / 2 - 0.012, scene, 0, Math.PI);
   // Rasgadura vertical de la escalera.
   const sx = x + w / 2 - 0.36;
   const y1 = FH + 0.35;
@@ -1003,7 +1007,7 @@ export function buildLobby(k: Kit, scene: T.Object3D, crowd: People) {
   tree(k, x0 + 0.32, z1 - 0.38, 0.55, scene, SLAB + 0.25);
   plane(w - 0.1, d - 0.1, M.ceiling, cx, ceil - 0.005, cz, lid, Math.PI / 2);
   blk(w - 0.5, 0.012, 0.05, M.warm, cx, ceil - 0.02, cz, lid, false);
-  const lamp = new THREE.PointLight('#ffb46b', 2.7, 5.2, 2); // vestíbulo, 3000 K
+  const lamp = new THREE.PointLight(kelvin(THREE, 3200), 1.5, 4, 2); // vestíbulo, 3200 K
   lamp.position.set(cx, ceil - 0.4, cz + 0.4);
   scene.add(lamp);
 

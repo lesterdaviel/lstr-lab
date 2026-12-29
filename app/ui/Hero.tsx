@@ -17,7 +17,7 @@ import { makeMaterials } from './scene/materials';
 import { buildInteriors } from './scene/interiors';
 import { makePeople } from './scene/people';
 import { auditPlacement, type Zone, type Issue } from './scene/audit';
-import { createAtmosphere, deviceQuality, isQ, localMood, makeEarlyCompiler, mergeStatic, pickQuality, QUALITY, type Mood, type Quality } from './scene/render';
+import { createAtmosphere, deviceQuality, isQ, localMood, makeEarlyCompiler, mergeStatic, pickQuality, QUALITY, softLights, type Mood, type Quality } from './scene/render';
 import { track } from '../lib/analytics';
 import { PROFILE, positioning } from '../data/profile';
 import { makeWorld, makeWalker, buildLift, buildBounds, FP, STOPS, type Box, type Input } from './scene/walk';
@@ -446,6 +446,7 @@ export default function Hero() {
       const [THREE, { OrbitControls }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { mergeGeometries }, PassKit] = await loadEngine();
       boot.set('modules', 1);
       if (dead) return;
+      softLights(THREE);
       const host = wrap.current!;
       let renderer: T.WebGLRenderer;
       try {
@@ -546,7 +547,7 @@ export default function Hero() {
       const atm = createAtmosphere(THREE, renderer, scene, kit.M, quality);
       atm.setMood(moodRef.current, true);
       const early = makeEarlyCompiler(THREE, renderer, scene, camera);
-      // Postproceso: GTAO (solo perfil alto), bloom discreto solo para lo que emite por encima de 2.2, ACES y gradación.
+      // Postproceso: GTAO (solo perfil alto), bloom discreto solo para lo que emite (el umbral lo fija cada ambiente), Khronos Neutral + sRGB una sola vez en OutputPass, y gradación.
       const Q = QUALITY[quality];
       const composer = new EffectComposer(
         renderer,
@@ -596,14 +597,14 @@ export default function Hero() {
         composer.addPass(vol.pass);
         atm.setVolumetric((c, k) => vol.set(c, QUALITY[quality].vol ? k : 0));
       }
-      const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.2, 0.3, 2.4);
+      const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.18, 0.25, 2.4);
       // Limita los picos HDR antes del bloom (máx. 8 por canal, conservando el tono) y suaviza el umbral:
       // un reflejo del sol de pocos píxeles ya no se convierte en un halo que tapa la planta entera.
       bloom.materialHighPassFilter.fragmentShader = bloom.materialHighPassFilter.fragmentShader.replace(
         'vec4 texel = texture2D( tDiffuse, vUv );',
         'vec4 texel = texture2D( tDiffuse, vUv ); texel.rgb *= min( 1.0, 8.0 / max( max( texel.r, max( texel.g, texel.b ) ), 1e-4 ) );',
       );
-      bloom.materialHighPassFilter.uniforms.smoothWidth.value = 0.8;
+      bloom.materialHighPassFilter.uniforms.smoothWidth.value = 0.5;
       bloom.enabled = Q.bloom;
       composer.addPass(bloom);
       const output = new OutputPass();

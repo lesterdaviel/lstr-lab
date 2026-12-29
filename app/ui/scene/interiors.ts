@@ -877,8 +877,9 @@ export function buildInteriors(c: InteriorCtx, floors: T.Group[]) {
     add(bx(3.5, 0.012, 0.012), redLed, dg, 0, H - 0.03, 0.214);
     add(bx(3.7, 0.02, 0.02), redLed, g, 1.0, CEIL - 0.04, -2.065);
     add(bx(3.7, 0.015, 0.015), redLed, g, 1.0, F + 0.02, -2.07);
-    const redLight = new THREE.PointLight('#ff2238', 1.4, 3.2, 2);
-    redLight.position.set(1.0, 0.45, -1.95);
+    // Acento rojo solo en la pared de los puestos: el resto de la sala lo ilumina la luz neutra del techo.
+    const redLight = new THREE.PointLight('#ff2238', 0.45, 1.7, 2);
+    redLight.position.set(1.0, 0.5, -1.8);
     g.add(redLight);
     for (let i = 0; i < 12; i++)
       for (let r = 0; r < 3; r++) add(rb(0.28, 0.28, 0.035, 0.012), (i + r) % 3 ? M.graphite : crimsonFab, g, -0.65 + i * 0.3, 0.98 + r * 0.31, -2.06);

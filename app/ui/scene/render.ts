@@ -40,14 +40,14 @@ const MOODS = {
   // bruma y el horizonte apenas cálido. Interiores tenues y farolas apagadas.
   morning: {
     zenith: '#5b93d0', horizon: '#ece4d6', ground: '#9a9689', sun: '#ffe6c8', glowCol: '#ffe2bf', sunI: 4.3, dir: [-0.85, 0.5, 0.7], disc: 9, glow: 0.45,
-    hemiSky: '#dbe6f2', hemiGround: '#9a917d', hemiI: 0.42, envI: 0.95, exposure: 1.02, interior: 1.1, lamps: 0, win: 0.04, bloom: 0.2, soft: 2.8, vol: 0.0034,
+    hemiSky: '#dbe6f2', hemiGround: '#9a917d', hemiI: 0.42, envI: 0.95, exposure: 1.02, interior: 1.1, lamps: 0, win: 0.04, bloom: 0.2, bloomT: 2.4, soft: 2.8, vol: 0.0034,
     cloudLit: '#fffaf2', cloudShade: '#b4bfce', cloud: 0.4, stars: 0, fogD: 0.0048, mtn: '#94a6bf',
     lift: [0, 0.002, 0.006], gain: [1.01, 1, 0.985], sat: 0.94, contrast: 1.05,
   },
   // Día: sol alto y neutro, hormigón gris limpio, cielo azul natural y sombras algo frías con detalle.
   day: {
     zenith: '#4c8bd0', horizon: '#dbe6ec', ground: '#a09d92', sun: '#fff3e4', glowCol: '#fff3dc', sunI: 4.3, dir: [0.62, 0.95, 0.72], disc: 8, glow: 0.25,
-    hemiSky: '#dfe9f3', hemiGround: '#a39c88', hemiI: 0.4, envI: 1, exposure: 1, interior: 1.2, lamps: 0.1, win: 0, bloom: 0.16, soft: 2, vol: 0.001,
+    hemiSky: '#dfe9f3', hemiGround: '#a39c88', hemiI: 0.4, envI: 1, exposure: 1, interior: 1.2, lamps: 0.1, win: 0, bloom: 0.16, bloomT: 2.4, soft: 2, vol: 0.001,
     cloudLit: '#ffffff', cloudShade: '#b3bdca', cloud: 0.46, stars: 0, fogD: 0.0042, mtn: '#90a3bb',
     lift: [0, 0.001, 0.004], gain: [1, 1, 1], sat: 0.93, contrast: 1.06,
   },
@@ -55,26 +55,26 @@ const MOODS = {
   // suelo y ambiente eran marrones y teñían toda la escena.
   sunset: {
     zenith: '#5b82bd', horizon: '#e6cfc0', ground: '#77757a', sun: '#ffc690', glowCol: '#ffb27a', sunI: 4.7, dir: [1, 0.3, 0.62], disc: 14, glow: 0.95,
-    hemiSky: '#b4c4e4', hemiGround: '#6c6a70', hemiI: 0.55, envI: 0.85, exposure: 1.02, interior: 1.7, lamps: 1, win: 0.28, bloom: 0.3, soft: 3.2, vol: 0.0036,
+    hemiSky: '#b4c4e4', hemiGround: '#6c6a70', hemiI: 0.55, envI: 0.85, exposure: 1.02, interior: 1.7, lamps: 1, win: 0.28, bloom: 0.3, bloomT: 2.4, soft: 3.2, vol: 0.0036,
     cloudLit: '#ffd2aa', cloudShade: '#8c84a4', cloud: 0.52, stars: 0, fogD: 0.0044, mtn: '#8a86a6',
     lift: [-0.002, 0.004, 0.016], gain: [1.015, 1, 0.99], sat: 0.86, contrast: 1.07,
   },
   blue: {
     zenith: '#1a3f78', horizon: '#8fa6c4', ground: '#343c48', sun: '#a4bfe6', glowCol: '#f29a6c', sunI: 0.8, dir: [1, 0.35, 0.62], disc: 0, glow: 0.55,
-    hemiSky: '#86a4c8', hemiGround: '#3c4048', hemiI: 0.75, envI: 1, exposure: 1.5, interior: 5.2, lamps: 1.8, win: 0.85, bloom: 0.42, soft: 3.5, vol: 0,
+    hemiSky: '#86a4c8', hemiGround: '#3c4048', hemiI: 0.75, envI: 1, exposure: 1.5, interior: 5.2, lamps: 1.8, win: 0.85, bloom: 0.2, bloomT: 1.3, soft: 3.5, vol: 0,
     cloudLit: '#d3aab8', cloudShade: '#4a5788', cloud: 0.36, stars: 0.3, fogD: 0.005, mtn: '#43517c',
     lift: [0.002, 0.005, 0.014], gain: [1, 1, 1], sat: 0.84, contrast: 1.06,
   },
   // Noche: la luz de la luna modela los volúmenes con negros legibles; protagonizan el edificio y la calle iluminados.
   night: {
-    zenith: '#0b1532', horizon: '#3a4870', ground: '#1b1e29', sun: '#a9bcff', glowCol: '#8aa0e0', sunI: 0.9, dir: [-0.4, 0.9, 0.5], disc: 1.2, glow: 0.08,
-    hemiSky: '#5a74a0', hemiGround: '#2c2f36', hemiI: 0.7, envI: 1, exposure: 1.75, interior: 6.4, lamps: 2.2, win: 1, bloom: 0.48, soft: 3, vol: 0,
-    cloudLit: '#4a5478', cloudShade: '#1a2340', cloud: 0.32, stars: 1, fogD: 0.005, mtn: '#1f2845',
+    zenith: '#0c1424', horizon: '#38435a', ground: '#1b1e26', sun: '#b6c5e6', glowCol: '#8c9cc4', sunI: 0.9, dir: [-0.4, 0.9, 0.5], disc: 1.2, glow: 0.08,
+    hemiSky: '#62748f', hemiGround: '#2c2f36', hemiI: 0.7, envI: 1, exposure: 1.75, interior: 6.4, lamps: 2.2, win: 1, bloom: 0.18, bloomT: 1.15, soft: 3, vol: 0,
+    cloudLit: '#4b5469', cloudShade: '#1a2133', cloud: 0.32, stars: 1, fogD: 0.0058, mtn: '#20283a',
     lift: [0.003, 0.006, 0.014], gain: [1, 1, 1.01], sat: 0.88, contrast: 1.04,
   },
 } as const;
 const COLORS = ['zenith', 'horizon', 'ground', 'sun', 'glowCol', 'hemiSky', 'hemiGround', 'cloudLit', 'cloudShade', 'mtn'] as const;
-const NUMS = ['sunI', 'disc', 'glow', 'hemiI', 'envI', 'exposure', 'interior', 'lamps', 'win', 'bloom', 'soft', 'sat', 'contrast', 'cloud', 'stars', 'fogD', 'vol'] as const;
+const NUMS = ['sunI', 'disc', 'glow', 'hemiI', 'envI', 'exposure', 'interior', 'lamps', 'win', 'bloom', 'bloomT', 'soft', 'sat', 'contrast', 'cloud', 'stars', 'fogD', 'vol'] as const;
 
 // Cielo procedural en HDR: degradado horizonte-cénit, halo y disco solar, estrellas y una capa de nubes fbm
 // proyectada sobre un plano (sin estirarse junto al horizonte), con volumen aparente: el lado hacia el sol se ilumina
@@ -121,6 +121,20 @@ void main(){
 }`,
     }),
   );
+// Luces de interior: el modelo de three trata cada luz como un punto, así que a pocos centímetros de una mesa la intensidad
+// tiende a infinito. Aquí toda luz tiene tamaño (~0,35 u) y los focos de techo no alumbran por debajo del forjado de su planta
+// (2,2 u bajo la luminaria): sin puntos quemados ni luz que atraviese suelos. Se llama antes de compilar ningún material.
+export function softLights(THREE: Three) {
+  const C = THREE.ShaderChunk as unknown as Record<string, string>;
+  const swap = (a: string, b: string) => {
+    if (C.lights_pars_begin.includes(b)) return;
+    if (!C.lights_pars_begin.includes(a)) return console.warn('softLights: three ha cambiado', a);
+    C.lights_pars_begin = C.lights_pars_begin.replace(a, b);
+  };
+  swap('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', '1.0 / ( pow( lightDistance, decayExponent ) + 0.12 )');
+  swap('light.color = spotLight.color * spotAttenuation;', 'light.color = spotLight.color * spotAttenuation * ( 1.0 - smoothstep( 2.2, 2.45, angleCos * lightDistance ) );');
+}
+
 export function createAtmosphere(THREE: Three, renderer: T.WebGLRenderer, scene: T.Scene, M: Materials, quality: Quality) {
   type P = Record<(typeof COLORS)[number], T.Color> & Record<(typeof NUMS)[number], number> & { dir: T.Vector3; lift: T.Vector3; gain: T.Vector3 };
   const params = (m: Mood) => {
@@ -203,10 +217,10 @@ void main(){
   };
 
   let lights: [T.PointLight, number][] = [];
-  const emissive: [T.MeshStandardMaterial, number][] = [[M.warm, M.warm.emissiveIntensity], [M.ceiling, M.ceiling.emissiveIntensity]];
+  const emissive: [T.MeshStandardMaterial, number][] = [[M.ceiling, M.ceiling.emissiveIntensity]];
   const cur = params('sunset');
   let tgt = cur;
-  let bloom: { strength: number } | null = null;
+  let bloom: { strength: number; threshold: number } | null = null;
   let gradeU: typeof grade.uniforms | null = null;
   let vol: ((c: T.Color, k: number) => void) | null = null;
   const volC = new THREE.Color();
@@ -230,8 +244,14 @@ void main(){
     hooks.forEach((h) => h(cur));
     lights.forEach(([l, i]) => (l.intensity = i * cur.interior));
     emissive.forEach(([m, i]) => (m.emissiveIntensity = i * cur.interior));
-    M.deco.emissiveIntensity = 2.4 * cur.lamps;
-    if (bloom) bloom.strength = cur.bloom;
+    // Las luminarias se ven encendidas, pero no suben con la exposición nocturna: solo quemaban su propio canto.
+    M.warm.emissiveIntensity = 1.9 * (Math.min(cur.interior, 1.7) + Math.max(0, cur.interior - 1.7) * 0.2);
+    M.deco.emissiveIntensity = 2.4 * Math.min(cur.lamps, 1 + (cur.lamps - 1) * 0.4);
+    M.night.value = Math.max(0, Math.min(1, (cur.exposure - 1.1) / 0.65));
+    if (bloom) {
+      bloom.strength = cur.bloom;
+      bloom.threshold = cur.bloomT;
+    }
     vol?.(volC.copy(cur.sun).lerp(WHITE, 0.35), cur.vol * cur.sunI);
     if (gradeU) {
       gradeU.lift.value.copy(cur.lift);
@@ -278,7 +298,7 @@ void main(){
       scene.environment = probes[mood]!;
     },
     // Tras construir la escena: recoge las luces interiores y engancha bloom y gradación.
-    attach(b: { strength: number } | null, g: typeof grade.uniforms) {
+    attach(b: typeof bloom, g: typeof grade.uniforms) {
       lights = [];
       scene.traverse((o) => ((o as T.PointLight).isPointLight || (o as T.SpotLight).isSpotLight) && lights.push([o as T.PointLight, (o as T.PointLight).intensity]));
       bloom = b;
@@ -342,7 +362,7 @@ const isPlain = (THREE: Three) => (m: T.MeshStandardMaterial) =>
 // Compilación adelantada: mientras la CPU construye la escena, la GPU ya enlaza los programas de lo construido. Un shader
 // depende del número de luces, así que se compila contra una escena testigo con las mismas que tendrá la definitiva
 // (1 sol, 1 ambiente, POINTS puntuales y SPOTS focos). Si el recuento cambiara, solo se perdería el adelanto.
-const POINTS = 5;
+const POINTS = 4;
 const SPOTS = 5;
 export function makeEarlyCompiler(THREE: Three, renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
   const stage = new THREE.Scene();

@@ -4,6 +4,13 @@ type Three = typeof import('three');
 
 // Sombra de contacto: mancha radial precalculada que oscurece el suelo bajo pies y patas, sin luces ni pasadas extra.
 // Un único material compartido (se fusiona con el resto del mobiliario estático).
+// Color de una luz según su temperatura (cuerpo negro, ajuste de Helland para K < 6600) visto con la cámara balanceada a
+// 5000 K, como una foto de interiores nocturna. Sin ese balance, 3000 K sobre madera y hormigón salía naranja.
+export const kelvin = (THREE: typeof import('three'), K: number) => {
+  const rgb = (k: number) => new THREE.Color().setRGB(1, (99.47 * Math.log(k / 100) - 161.12) / 255, (138.52 * Math.log(k / 100 - 10) - 305.04) / 255, THREE.SRGBColorSpace);
+  const [c, w] = [rgb(K), rgb(5000)];
+  return c.setRGB(1, Math.min(1, c.g / w.g), Math.min(1, c.b / w.b));
+};
 let contactMat: T.MeshBasicMaterial | null = null;
 export function contactShadow(THREE: Three) {
   if (contactMat) return contactMat;
@@ -482,9 +489,11 @@ diffuseColor.rgb *= 1.0 + band * (toCam.x / max(length(toCam), 1e-3)) * 0.075 * 
 vec3 bn = abs(normalize(cross(dFdx(vMacro), dFdy(vMacro))));
 diffuseColor *= texture2D(map, (bn.y > 0.5 ? vMacro.xz : bn.x > 0.5 ? vMacro.zy : vMacro.xy) * 0.85);
 #endif`;
+  const night = { value: 0 };
   const macro = (m: T.MeshStandardMaterial, amt: number, dry = 0, lawn = false, box = false) => {
     m.onBeforeCompile = (sh) => {
       sh.uniforms.macroMap = { value: macroMap };
+      sh.uniforms.uNight = night;
       sh.uniforms.uAmt = { value: amt }; // uniforme y no constante: un solo programa para todos los materiales
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMacro;').replace(
         '#include <project_vertex>',
@@ -501,7 +510,7 @@ diffuseColor *= texture2D(map, (bn.y > 0.5 ? vMacro.xz : bn.x > 0.5 ? vMacro.zy 
           `#include <common>
 varying vec3 vMacro;
 uniform sampler2D macroMap;
-uniform float uAmt;`,
+uniform float uAmt, uNight;`,
         )
         .replace(
           '#include <map_fragment>',
@@ -512,7 +521,8 @@ float mcr = texture2D(macroMap, mu * 0.045).r * 0.6 + texture2D(macroMap, mu * 0
 diffuseColor.rgb *= 1.0 + (mcr - 0.5) * uAmt;
 ${dry ? `float dr = texture2D(macroMap, mu * 0.09 + 0.71).r;
 diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.3, 1.14, 0.7), smoothstep(0.5, 0.8, dr) * ${dry.toFixed(2)});` : ''}
-${lawn ? LAWN_TINT : ''}`,
+${lawn ? LAWN_TINT : ''}
+${lawn || box ? 'diffuseColor.rgb = mix(diffuseColor.rgb, dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) * vec3(0.86, 0.98, 1.0), uNight * 0.55); // de noche el ojo casi no ve el verde' : ''}`,
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -584,7 +594,8 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
     return new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, metalness: 0.5, roughness: 0.35, emissive: glow ? color : '#000000', emissiveMap: glow ? map : null, emissiveIntensity: glow });
   };
 
-  // Baño de luz: degradado vertical aditivo para proyectores empotrados sobre muros y pavimento (sin luces reales).
+  // Baño de luz de la torre: proyectores al pie que se apagan poco a poco hacia arriba y un resplandor suave tras el rótulo,
+  // en una sola curva continua (sin luces reales).
   const washMap = (() => {
     const cv = document.createElement('canvas');
     cv.width = 64;
@@ -595,9 +606,10 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
       for (let x = 0; x < 64; x++) {
         const v = 1 - y / 127; // 0 abajo … 1 arriba
         const u = (x / 63) * 2 - 1;
-        const cone = Math.exp(-((u / (0.42 + v * 0.55)) ** 2) * 1.6) * (1 - Math.abs(u) ** 6);
-        const a = cone * Math.exp(-v * 2.6) * (1 - v ** 4) * Math.min(1, v * 40 + 0.35);
-        im.data.set([255, 255, 255, a * 255], (y * 64 + x) * 4);
+        const foot = Math.min(1, v / 0.07);
+        const up = foot * foot * (3 - 2 * foot) * Math.exp(-v * 2.4) * Math.exp(-((u / (0.75 + v * 0.8)) ** 2));
+        const a = (up + 0.3 * Math.exp(-(((v - 0.95) / 0.17) ** 2)) * (1 - 0.5 * u * u)) * 255;
+        im.data.set([a, a, a, 255], (y * 64 + x) * 4);
       }
     c.putImageData(im, 0, 0);
     return new THREE.CanvasTexture(cv);
@@ -629,9 +641,9 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
     pv: new THREE.MeshPhysicalMaterial({ color: '#16202c', roughness: 0.25, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }),
     ceiling: new THREE.MeshStandardMaterial({ color: '#ebe6de', roughness: 0.92, emissive: '#6b6258', emissiveIntensity: 0.55 }),
     // Luminarias lineales de oficina, 4000 K.
-    warm: new THREE.MeshStandardMaterial({ color: '#ffe9d2', emissive: '#ffd1a3', emissiveIntensity: 1.9 }),
+    warm: new THREE.MeshStandardMaterial({ color: '#ffe9d2', emissive: kelvin(THREE, 4000), emissiveIntensity: 1.9 }),
     // Luz decorativa (farolas, rótulos), 2700 K.
-    deco: new THREE.MeshStandardMaterial({ color: '#ffd9b0', emissive: '#ffa957', emissiveIntensity: 2.4 }),
+    deco: new THREE.MeshStandardMaterial({ color: '#ffd9b0', emissive: kelvin(THREE, 2700), emissiveIntensity: 2.4 }),
     leaf: ['#45663a', '#557a42', '#3a5a31', '#61824a', '#4c6c3b'].map((c) => std(c, 0.72)),
     rail: fresnel(new THREE.MeshPhysicalMaterial({ color: '#3d4a4c', transparent: true, opacity: 0.16, roughness: 0.07, envMapIntensity: 1.3, depthWrite: false }), 12, 0.7),
     darkGlass: new THREE.MeshPhysicalMaterial({ color: '#1f272e', roughness: 0.08, metalness: 0.2, envMapIntensity: 1.4, clearcoat: 1, clearcoatRoughness: 0.08 }),
@@ -640,9 +652,11 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
       fresnel(new THREE.MeshPhysicalMaterial({ color: '#26302f', transparent: true, opacity: 0.3, roughness: 0.06, envMapIntensity: 1.4, depthWrite: false, side: THREE.DoubleSide }), 10, 0.85),
     // Pantalla electrónica: vidrio negro brillante que refleja el entorno y emite su imagen.
     screen: (tex: T.Texture) => new THREE.MeshStandardMaterial({ color: '#06080b', roughness: 0.2, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 1.35 }),
-    wash: new THREE.MeshBasicMaterial({ map: washMap, color: '#ffb673', transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    // Multiplica lo que ya hay en el muro (muro × (1 + luz)) en vez de sumar un color plano: conserva la textura del hormigón.
+    wash: new THREE.MeshBasicMaterial({ map: washMap, color: '#000000', fog: false, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     sign,
     macro,
+    night, // 0 de día … 1 de noche: apaga el verde de césped y setos
     // Descarga de los mapas escaneados y sustitución por fotograma (devuelve true mientras quede algo por subir).
     scan,
     swap: () => ready.shift()?.(),
