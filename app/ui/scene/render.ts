@@ -126,13 +126,21 @@ void main(){
 // (2,2 u bajo la luminaria): sin puntos quemados ni luz que atraviese suelos. Se llama antes de compilar ningún material.
 export function softLights(THREE: Three) {
   const C = THREE.ShaderChunk as unknown as Record<string, string>;
-  const swap = (a: string, b: string) => {
-    if (C.lights_pars_begin.includes(b)) return;
-    if (!C.lights_pars_begin.includes(a)) return console.warn('softLights: three ha cambiado', a);
-    C.lights_pars_begin = C.lights_pars_begin.replace(a, b);
+  const swap = (a: string, b: string, k = 'lights_pars_begin') => {
+    if (C[k].includes(b)) return;
+    if (!C[k].includes(a)) return console.warn('softLights: three ha cambiado', a);
+    C[k] = C[k].replace(a, b);
   };
   swap('1.0 / max( pow( lightDistance, decayExponent ), 0.01 )', '1.0 / ( pow( lightDistance, decayExponent ) + 0.12 )');
   swap('light.color = spotLight.color * spotAttenuation;', 'light.color = spotLight.color * spotAttenuation * ( 1.0 - smoothstep( 2.2, 2.45, angleCos * lightDistance ) );');
+  // Las luminarias reales son líneas de varios metros: su reflejo en madera o piedra es un velo tenue, no la mancha blanca de
+  // un punto. En este lugar del shader solo han sumado las lámparas (el sol va después); los metales conservan algo más de brillo.
+  const sun = '#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )';
+  swap(sun, `#ifdef STANDARD
+	reflectedLight.directSpecular *= mix( 0.12, 0.3, material.metalness );
+#endif
+
+${sun}`, 'lights_fragment_begin');
 }
 
 export function createAtmosphere(THREE: Three, renderer: T.WebGLRenderer, scene: T.Scene, M: Materials, quality: Quality) {
@@ -362,8 +370,8 @@ const isPlain = (THREE: Three) => (m: T.MeshStandardMaterial) =>
 // Compilación adelantada: mientras la CPU construye la escena, la GPU ya enlaza los programas de lo construido. Un shader
 // depende del número de luces, así que se compila contra una escena testigo con las mismas que tendrá la definitiva
 // (1 sol, 1 ambiente, POINTS puntuales y SPOTS focos). Si el recuento cambiara, solo se perdería el adelanto.
-const POINTS = 4;
-const SPOTS = 5;
+const POINTS = 3;
+const SPOTS = 6;
 export function makeEarlyCompiler(THREE: Three, renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
   const stage = new THREE.Scene();
   stage.fog = scene.fog;

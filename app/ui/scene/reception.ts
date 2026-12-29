@@ -2,6 +2,7 @@ import type * as T from 'three';
 import { CONTACT } from '../../data/contact';
 import { FH, SLAB, LOBBY, DOOR, LIFT_Z, LIFT_W, size, tools, tree, type Kit } from './architecture';
 import { ACHIEVEMENTS, type Rarity } from '../achievements/catalog';
+import { kelvin } from './materials';
 import { buildSign, titanium, drawMark } from './brand3d';
 import { WORDMARK, MONOGRAM } from '../brand/marks';
 
@@ -79,7 +80,7 @@ export function buildReception(k: Kit, scene: T.Object3D) {
     return t;
   };
   const brass = new THREE.MeshPhysicalMaterial({ color: '#c9a14a', metalness: 1, roughness: 0.28 });
-  const walnut = new THREE.MeshStandardMaterial({ color: '#5b3f2c', roughness: 0.55 });
+  const walnut = new THREE.MeshStandardMaterial({ color: '#544236', roughness: 0.55 });
 
   // Pared de nogal con lamas a lo largo de todo el costado derecho: directorio al fondo, retrato en el centro
   // (sobre un paño liso, sin lamas, como en una galería) y la vitrina junto a la entrada.
@@ -99,7 +100,7 @@ export function buildReception(k: Kit, scene: T.Object3D) {
   blk(0.08, 0.012, 0.02, brass, wx - 0.05, fy + FR + 0.07, cz, scene);
   blk(0.05, 0.025, 0.34, brass, wx - 0.1, fy + FR + 0.05, cz, scene);
   blk(0.03, 0.004, 0.3, new THREE.MeshStandardMaterial({ color: '#fff1d6', emissive: '#ffc27a', emissiveIntensity: 2.2 }), wx - 0.1, fy + FR + 0.046, cz, scene, false);
-  const spot = new THREE.SpotLight('#ffd7a8', 3.2, 3.4, 0.4, 0.65, 2);
+  const spot = new THREE.SpotLight(kelvin(THREE, 4200), 0.55, 3.4, 0.4, 0.9, 2);
   spot.position.set(x1 - 0.8, ceil - 0.06, cz);
   spot.target.position.set(wx, fy + FR / 2, cz);
   scene.add(spot, spot.target);

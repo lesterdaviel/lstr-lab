@@ -1007,9 +1007,11 @@ export function buildLobby(k: Kit, scene: T.Object3D, crowd: People) {
   tree(k, x0 + 0.32, z1 - 0.38, 0.55, scene, SLAB + 0.25);
   plane(w - 0.1, d - 0.1, M.ceiling, cx, ceil - 0.005, cz, lid, Math.PI / 2);
   blk(w - 0.5, 0.012, 0.05, M.warm, cx, ceil - 0.02, cz, lid, false);
-  const lamp = new THREE.PointLight(kelvin(THREE, 3200), 1.5, 4, 2); // vestíbulo, 3200 K
-  lamp.position.set(cx, ceil - 0.4, cz + 0.4);
-  scene.add(lamp);
+  // Vestíbulo, 4000 K: foco hacia abajo como en las plantas; una luz puntual junto al techo lo quemaba.
+  const lamp = new THREE.SpotLight(kelvin(THREE, 4000), 1.2, 5, 1.4, 0.5, 1);
+  lamp.position.set(cx, ceil - 0.06, cz + 0.4);
+  lamp.target.position.set(cx, 0, cz + 0.4);
+  scene.add(lamp, lamp.target);
 
   // Un visitante sube la escalinata, entra hasta el mostrador y vuelve a salir; las puertas se abren a su paso.
   const v = crowd.person(scene, 'visitor');

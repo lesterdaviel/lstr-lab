@@ -112,6 +112,24 @@ const facade = (THREE: Three, f: Fac, R: number) => {
     e.globalAlpha = k * (f === 'shop' ? 0.85 : 0.4 + 0.6 * hs(9.1));
     e.fillStyle = g;
     e.fillRect(x, y, w, h);
+    if (f === 'shop') {
+      // Interior de la tienda: cada local con su nivel de luz, fondo en penumbra, baldas con género y mostrador a contraluz.
+      const dark = (a: number, px: number, py: number, pw: number, ph: number) => {
+        e.globalAlpha = a;
+        e.fillStyle = '#0d0a08';
+        e.fillRect(x + px * w, y + py * h, pw * w, ph * h);
+      };
+      dark(hs(3.3) < 0.25 ? 0.8 : 0.1 + 0.4 * hs(5.2), 0, 0, 1, 1);
+      dark(0.3, 0, 0.12, 1, 0.88);
+      for (let s = 0; s < 3; s++) {
+        dark(0.6, 0.06, 0.34 + s * 0.17, 0.88, 0.015);
+        for (let i = 0; i < 11; i++) {
+          const t = 0.12 * hs(i * 3.1 + s);
+          if (hs(s * 13 + i) > 0.3) dark(0.25 + 0.4 * hs(i + s * 7.7), 0.08 + i * 0.078, 0.34 + s * 0.17 - t, 0.06, t);
+        }
+      }
+      dark(0.75, 0.1 + 0.3 * hs(2.2), 0.76, 0.45, 0.24);
+    }
     e.globalAlpha = 1;
   };
   const pane = (x: number, y: number, w: number, h: number, a: string, b: string) => {
