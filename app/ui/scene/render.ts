@@ -137,7 +137,7 @@ export function softLights(THREE: Three) {
   // un punto. En este lugar del shader solo han sumado las lámparas (el sol va después); los metales conservan algo más de brillo.
   const sun = '#if ( NUM_SUN_LIGHTS > 0 ) && defined( RE_Direct )';
   swap(sun, `#ifdef STANDARD
-	reflectedLight.directSpecular *= mix( 0.12, 0.3, material.metalness );
+	reflectedLight.directSpecular *= mix( 0.03, 0.3, material.metalness );
 #endif
 
 ${sun}`, 'lights_fragment_begin');
