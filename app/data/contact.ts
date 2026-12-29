@@ -10,7 +10,7 @@ export const CONTACT = {
   org: 'LSTR LAB',
   city: 'Madrid',
   country: 'Spain',
-  email: 'glester872@gmail.com',
+  email: '', // retirado a petición del propietario: vacío oculta «Copiar/Enviar correo», la fila y la vCard
   github: 'https://github.com/lesterdaviel',
   itch: DOTA_STATS.url,
   linkedin: '', // sin perfil público confirmado
