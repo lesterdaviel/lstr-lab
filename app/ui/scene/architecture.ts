@@ -2,7 +2,7 @@ import type * as T from 'three';
 import type { People } from './people';
 import { buildSign, titanium, drawMark } from './brand3d';
 import { WORDMARK, MONOGRAM } from '../brand/marks';
-import { kelvin, type Materials } from './materials';
+import { contactShadow, kelvin, type Materials } from './materials';
 
 type Three = typeof import('three');
 
@@ -476,7 +476,8 @@ const shrubs = (k: Kit, x0: number, x1: number, y: number, z: number, p: T.Objec
 // Todo discreto y en grises cálidos: el edificio sigue siendo el protagonista.
 export function buildSite(k: Kit, scene: T.Object3D) {
   const { THREE, M } = k;
-  const { blk, cyl, planter } = tools(k);
+  const { blk, cyl, plane, planter } = tools(k);
+  let setSign = (_: number) => {};
   const S = (color: string, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const granite = M.ground('stone', 1, 1);
   const steel = M.steel;
@@ -513,10 +514,62 @@ export function buildSite(k: Kit, scene: T.Object3D) {
     dark.color.set('#4a4744');
     blk(1.5, 0.08, 0.6, granite, 0, 0, 0, g);
     blk(1.3, 2.1, 0.32, dark, 0, 0.08, 0, g);
-    const sign = buildSign(THREE, WORDMARK, { height: 0.26, depth: 0.03, standoff: 0.01, material: titanium(THREE) });
-    sign.position.set(0, 1.6, 0.17);
+    // Letras de aluminio cepillado con LED propio de 3500 K: el canto y el chaflán se encienden, el halo sale por detrás y
+    // la cara apenas recoge luz, para que el contorno siga nítido. Sin luces reales: encarecerían todos los materiales.
+    const led = kelvin(THREE, 3500);
+    // Cepillado horizontal y luz que sube del zócalo: la misma imagen modula el color del metal y lo que recoge la cara.
+    const bc = document.createElement('canvas');
+    bc.width = 64;
+    bc.height = 256;
+    const b = bc.getContext('2d', { willReadFrequently: true })!;
+    for (let y = 0; y < 256; y++) {
+      const n = Math.abs(Math.sin(y * 12.9898) * 43758.5453) % 1;
+      const l = Math.round(255 * (0.68 + 0.22 * (y / 255) ** 1.5 + 0.1 * n));
+      b.fillStyle = `rgb(${l},${l},${l})`;
+      b.fillRect(0, y, 64, 1);
+    }
+    const brushed = new THREE.CanvasTexture(bc);
+    brushed.colorSpace = THREE.SRGBColorSpace;
+    brushed.wrapS = THREE.RepeatWrapping;
+    brushed.anisotropy = 4;
+    brushed.repeat.set(1 / WORDMARK.w, 1 / WORDMARK.h); // las UV de la extrusión van en unidades del trazado
+    const face = new THREE.MeshPhysicalMaterial({ color: '#e2e5e9', map: brushed, metalness: 0.85, roughness: 0.36, anisotropy: 0.7, emissive: led, emissiveMap: brushed, emissiveIntensity: 0 });
+    const edge = new THREE.MeshStandardMaterial({ color: '#b9bcc0', metalness: 0.7, roughness: 0.4, emissive: led, emissiveIntensity: 0 });
+    const sign = buildSign(THREE, WORDMARK, { height: 0.195, depth: 0.03, standoff: 0.018, material: face, sides: edge, glow: `#${led.getHexString()}`, glowOpacity: 0 });
+    sign.position.set(0, 1.6, 0.162);
     g.add(sign);
-    blk(0.9, 0.006, 0.01, M.deco, 0, 1.36, 0.165, g, false);
+    const halo = (sign.getObjectByName('halo') as T.Mesh).material as T.MeshBasicMaterial; // con esta altura cabe entero en la piedra (1,29 de 1,30)
+    const line = new THREE.MeshStandardMaterial({ color: '#8d8f92', roughness: 0.5, emissive: led, emissiveIntensity: 0 });
+    blk(0.9, 0.006, 0.01, line, 0, 1.36, 0.165, g, false);
+    // Luz rasante desde el zócalo: tres proyectores empotrados que multiplican la textura de la piedra y se apagan al subir.
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const c = cv.getContext('2d', { willReadFrequently: true })!;
+    const im = c.createImageData(128, 128);
+    for (let y = 0; y < 128; y++)
+      for (let x = 0; x < 128; x++) {
+        const v = 1 - y / 127;
+        const u = (x / 127) * 2 - 1;
+        const beam = [-0.62, 0, 0.62].reduce((a, q) => a + Math.exp(-(((u - q) / (0.16 + v * 0.55)) ** 2)), 0);
+        const a = Math.min(1, beam * 0.75) * Math.exp(-v * 4.2) * Math.min(1, v / 0.03) * 255;
+        im.data.set([a, a, a, 255], (y * 128 + x) * 4);
+      }
+    c.putImageData(im, 0, 0);
+    const graze = M.wash.clone();
+    graze.map = new THREE.CanvasTexture(cv);
+    plane(1.3, 2.1, graze, 0, 0.08 + 1.05, 0.1612, g);
+    for (const x of [-0.4, 0, 0.4]) blk(0.16, 0.012, 0.035, line, x, 0.08, 0.215, g, false);
+    // Contacto con el zócalo y con el pavimento.
+    plane(1.62, 0.6, contactShadow(THREE), 0, 0.083, 0, g, -Math.PI / 2);
+    plane(1.95, 1, contactShadow(THREE), 0, 0.004, 0, g, -Math.PI / 2);
+    setSign = (s) => {
+      face.emissiveIntensity = 0.62 * s;
+      edge.emissiveIntensity = 1.5 * s;
+      line.emissiveIntensity = 1.3 * s;
+      halo.opacity = 0.5 * s;
+      halo.visible = s > 0.002;
+      graze.color.copy(led).multiplyScalar(11 * s);
+    };
   }
 
   // Escultura: un sol geométrico de bronce sobre un pedestal escalonado de granito (guiño al retrato de la recepción).
@@ -635,6 +688,7 @@ export function buildSite(k: Kit, scene: T.Object3D) {
   };
   bike(-7.42, 6.75, S('#2f5d50', 0.45, 0.4));
   bike(-6.7, 6.75, S('#c9c3b5', 0.45, 0.3));
+  return { sign: (s: number) => setSign(s) };
 }
 
 // Envolvente de cada planta. Devuelve el cristal del muro cortina (para aclararlo) y el mobiliario de su terraza

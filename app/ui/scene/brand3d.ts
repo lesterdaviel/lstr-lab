@@ -40,6 +40,7 @@ export type SignOpts = {
   material: T.Material;
   glow?: string; // color de la retroiluminación; sin él, letras sin halo
   glowOpacity?: number;
+  sides?: T.Material; // cantos y chaflán aparte (LED que baña el canto); sin él, toda la letra lleva `material`
 };
 
 // Devuelve un grupo con el logotipo centrado en su origen, mirando a +Z; la pared queda en z = 0.
@@ -58,10 +59,20 @@ export function buildSign(THREE: typeof T, mark: Mark, o: SignOpts) {
     });
     geo.translate(-mark.w / 2, -mark.h / 2, bevel);
     geo.scale(k, k, k);
-    const m = new THREE.Mesh(geo, o.material);
-    m.position.z = o.standoff;
-    m.castShadow = true;
-    g.add(m);
+    // ExtrudeGeometry separa caras (grupo 0) y cantos (grupo 1): dos mallas, para que la fusión estática las agrupe por material.
+    const pieces: [T.BufferGeometry, T.Material][] = o.sides
+      ? geo.groups.map(({ start, count, materialIndex }) => {
+          const part = new THREE.BufferGeometry();
+          for (const [n, a] of Object.entries(geo.attributes) as [string, T.BufferAttribute][]) part.setAttribute(n, new THREE.BufferAttribute(a.array.slice(start * a.itemSize, (start + count) * a.itemSize), a.itemSize));
+          return [part, materialIndex ? o.sides! : o.material];
+        })
+      : [[geo, o.material]];
+    for (const [pg, pm] of pieces) {
+      const m = new THREE.Mesh(pg, pm);
+      m.position.z = o.standoff;
+      m.castShadow = true;
+      g.add(m);
+    }
   }
   if (o.glow) {
     // Halo: las mismas letras dibujadas con desenfoque sobre un lienzo y pegadas a la pared, en mezcla aditiva.
@@ -81,6 +92,7 @@ export function buildSign(THREE: typeof T, mark: Mark, o: SignOpts) {
     t.colorSpace = THREE.SRGBColorSpace;
     const mat = new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: o.glowOpacity ?? 0.7, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     const halo = new THREE.Mesh(new THREE.PlaneGeometry((mark.w + mark.h * pad * 2) * k, mark.h * (1 + pad * 2) * k), mat);
+    halo.name = 'halo';
     halo.position.z = 0.002;
     halo.renderOrder = 2;
     g.add(halo);

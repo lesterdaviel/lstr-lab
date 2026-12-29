@@ -645,7 +645,8 @@ export default function Hero() {
       }
       await pause();
       const tree = (x: number, z: number, s: number, p: T.Object3D, y = 0) => archTree(kit, x, z, s, p, y);
-      buildSite(kit, scene);
+      const site = buildSite(kit, scene);
+      atm.on((p) => site.sign(p.sign));
       buildStreets(kit, scene);
       early();
       await pause();

@@ -32,6 +32,7 @@ export const QUALITY = {
 } as const;
 
 // Ambientes. Temperaturas de referencia: mañana ~5000 K con sol bajo del este, día 5500 K, hora dorada ~2900 K, hora azul y luna frías.
+// sign: encendido del monolito de la entrada (0 apagado … 1 noche).
 // El sol (dir) es el mismo para el cielo, la luz directa y las sombras. interior escala las luces de las plantas,
 // lamps farolas y rótulos (2700 K), win las ventanas encendidas de la ciudad. La niebla toma el color del horizonte
 // para que suelo, ciudad lejana y cielo se fundan sin línea; fogD es su densidad (perspectiva atmosférica).
@@ -40,14 +41,14 @@ const MOODS = {
   // bruma y el horizonte apenas cálido. Interiores tenues y farolas apagadas.
   morning: {
     zenith: '#5b93d0', horizon: '#ece4d6', ground: '#9a9689', sun: '#ffe6c8', glowCol: '#ffe2bf', sunI: 4.3, dir: [-0.85, 0.5, 0.7], disc: 9, glow: 0.45,
-    hemiSky: '#dbe6f2', hemiGround: '#9a917d', hemiI: 0.42, envI: 0.95, exposure: 1.02, interior: 1.1, lamps: 0, win: 0.04, bloom: 0.2, bloomT: 2.4, soft: 2.8, vol: 0.0034,
+    hemiSky: '#dbe6f2', hemiGround: '#9a917d', hemiI: 0.42, envI: 0.95, exposure: 1.02, interior: 1.1, lamps: 0, sign: 0, win: 0.04, bloom: 0.2, bloomT: 2.4, soft: 2.8, vol: 0.0034,
     cloudLit: '#fffaf2', cloudShade: '#b4bfce', cloud: 0.4, stars: 0, fogD: 0.0048, mtn: '#94a6bf',
     lift: [0, 0.002, 0.006], gain: [1.01, 1, 0.985], sat: 0.94, contrast: 1.05,
   },
   // Día: sol alto y neutro, hormigón gris limpio, cielo azul natural y sombras algo frías con detalle.
   day: {
     zenith: '#4c8bd0', horizon: '#dbe6ec', ground: '#a09d92', sun: '#fff3e4', glowCol: '#fff3dc', sunI: 4.3, dir: [0.62, 0.95, 0.72], disc: 8, glow: 0.25,
-    hemiSky: '#dfe9f3', hemiGround: '#a39c88', hemiI: 0.4, envI: 1, exposure: 1, interior: 1.2, lamps: 0.1, win: 0, bloom: 0.16, bloomT: 2.4, soft: 2, vol: 0.001,
+    hemiSky: '#dfe9f3', hemiGround: '#a39c88', hemiI: 0.4, envI: 1, exposure: 1, interior: 1.2, lamps: 0.1, sign: 0, win: 0, bloom: 0.16, bloomT: 2.4, soft: 2, vol: 0.001,
     cloudLit: '#ffffff', cloudShade: '#b3bdca', cloud: 0.46, stars: 0, fogD: 0.0042, mtn: '#90a3bb',
     lift: [0, 0.001, 0.004], gain: [1, 1, 1], sat: 0.93, contrast: 1.06,
   },
@@ -55,26 +56,26 @@ const MOODS = {
   // suelo y ambiente eran marrones y teñían toda la escena.
   sunset: {
     zenith: '#5b82bd', horizon: '#e6cfc0', ground: '#77757a', sun: '#ffc690', glowCol: '#ffb27a', sunI: 4.7, dir: [1, 0.3, 0.62], disc: 14, glow: 0.95,
-    hemiSky: '#b4c4e4', hemiGround: '#6c6a70', hemiI: 0.55, envI: 0.85, exposure: 1.02, interior: 1.7, lamps: 1, win: 0.28, bloom: 0.3, bloomT: 2.4, soft: 3.2, vol: 0.0036,
+    hemiSky: '#b4c4e4', hemiGround: '#6c6a70', hemiI: 0.55, envI: 0.85, exposure: 1.02, interior: 1.7, lamps: 1, sign: 0.25, win: 0.28, bloom: 0.3, bloomT: 2.4, soft: 3.2, vol: 0.0036,
     cloudLit: '#ffd2aa', cloudShade: '#8c84a4', cloud: 0.52, stars: 0, fogD: 0.0044, mtn: '#8a86a6',
     lift: [-0.002, 0.004, 0.016], gain: [1.015, 1, 0.99], sat: 0.86, contrast: 1.07,
   },
   blue: {
     zenith: '#1a3f78', horizon: '#8fa6c4', ground: '#343c48', sun: '#a4bfe6', glowCol: '#f29a6c', sunI: 0.8, dir: [1, 0.35, 0.62], disc: 0, glow: 0.55,
-    hemiSky: '#86a4c8', hemiGround: '#3c4048', hemiI: 0.75, envI: 1, exposure: 1.5, interior: 5.2, lamps: 1.8, win: 0.85, bloom: 0.2, bloomT: 1.3, soft: 3.5, vol: 0,
+    hemiSky: '#86a4c8', hemiGround: '#3c4048', hemiI: 0.75, envI: 1, exposure: 1.5, interior: 5.2, lamps: 1.8, sign: 0.6, win: 0.85, bloom: 0.2, bloomT: 1.3, soft: 3.5, vol: 0,
     cloudLit: '#d3aab8', cloudShade: '#4a5788', cloud: 0.36, stars: 0.3, fogD: 0.005, mtn: '#43517c',
     lift: [0.002, 0.005, 0.014], gain: [1, 1, 1], sat: 0.84, contrast: 1.06,
   },
   // Noche: la luz de la luna modela los volúmenes con negros legibles; protagonizan el edificio y la calle iluminados.
   night: {
     zenith: '#0c1424', horizon: '#38435a', ground: '#1b1e26', sun: '#b6c5e6', glowCol: '#8c9cc4', sunI: 0.9, dir: [-0.4, 0.9, 0.5], disc: 1.2, glow: 0.08,
-    hemiSky: '#62748f', hemiGround: '#2c2f36', hemiI: 0.7, envI: 1, exposure: 1.75, interior: 6.4, lamps: 2.2, win: 1, bloom: 0.18, bloomT: 1.15, soft: 3, vol: 0,
+    hemiSky: '#62748f', hemiGround: '#2c2f36', hemiI: 0.7, envI: 1, exposure: 1.75, interior: 6.4, lamps: 2.2, sign: 1, win: 1, bloom: 0.18, bloomT: 1.15, soft: 3, vol: 0,
     cloudLit: '#4b5469', cloudShade: '#1a2133', cloud: 0.32, stars: 1, fogD: 0.0058, mtn: '#20283a',
     lift: [0.003, 0.006, 0.014], gain: [1, 1, 1.01], sat: 0.88, contrast: 1.04,
   },
 } as const;
 const COLORS = ['zenith', 'horizon', 'ground', 'sun', 'glowCol', 'hemiSky', 'hemiGround', 'cloudLit', 'cloudShade', 'mtn'] as const;
-const NUMS = ['sunI', 'disc', 'glow', 'hemiI', 'envI', 'exposure', 'interior', 'lamps', 'win', 'bloom', 'bloomT', 'soft', 'sat', 'contrast', 'cloud', 'stars', 'fogD', 'vol'] as const;
+const NUMS = ['sunI', 'disc', 'glow', 'hemiI', 'envI', 'exposure', 'interior', 'lamps', 'sign', 'win', 'bloom', 'bloomT', 'soft', 'sat', 'contrast', 'cloud', 'stars', 'fogD', 'vol'] as const;
 
 // Cielo procedural en HDR: degradado horizonte-cénit, halo y disco solar, estrellas y una capa de nubes fbm
 // proyectada sobre un plano (sin estirarse junto al horizonte), con volumen aparente: el lado hacia el sol se ilumina
@@ -314,7 +315,7 @@ void main(){
       apply();
     },
     // La ciudad engancha aquí sus ventanas, farolas y montañas: siguen el ambiente actual (interpolado).
-    on(h: (p: { lamps: number; win: number; horizon: T.Color; mtn: T.Color; fogD: number; dir: T.Vector3 }) => void) {
+    on(h: (p: { lamps: number; sign: number; win: number; horizon: T.Color; mtn: T.Color; fogD: number; dir: T.Vector3 }) => void) {
       hooks.push(h);
       h(cur);
     },
