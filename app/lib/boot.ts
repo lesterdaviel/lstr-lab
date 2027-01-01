@@ -14,6 +14,7 @@ const emit = (s: typeof state) => {
 };
 
 export const boot = {
+  gl: null as WebGL2RenderingContext | null, // contexto ya creado por la página, a la espera del edificio
   get: () => state,
   subscribe: (f: () => void) => (subs.add(f), () => void subs.delete(f)),
   set(phase: Phase, fraction: number) {
@@ -23,6 +24,11 @@ export const boot = {
     const pct = Math.floor(total + 1e-6);
     if (pct >= 100) emit({ pct: 100, label: 'Listo', over: true });
     else if (pct !== state.pct || LABEL[phase] !== state.label) emit({ pct, label: phase === 'fonts' ? state.label : LABEL[phase], over: false });
+  },
+  // La escena hay que rehacerla (contexto WebGL perdido): vuelve el velo, con su porcentaje desde cero.
+  reopen(label: string) {
+    (Object.keys(done) as Phase[]).forEach((k) => (done[k] = k === 'fonts' || k === 'modules' ? 1 : 0));
+    emit({ pct: 0, label, over: false });
   },
   // El edificio no puede mostrarse: la pantalla de carga deja paso a la alternativa.
   fail: () => emit({ ...state, over: true }),

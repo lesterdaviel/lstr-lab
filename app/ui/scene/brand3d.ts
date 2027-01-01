@@ -20,7 +20,14 @@ const inside = ([x, y]: [number, number], r: Ring) => {
   return c;
 };
 
+// El logotipo se fabrica a varios tamaños: sus contornos se calculan una sola vez.
+const outlines = new Map<string, T.Shape[]>();
 function shapes(THREE: typeof T, d: string, h: number) {
+  let s = outlines.get(d);
+  if (!s) outlines.set(d, (s = trace(THREE, d, h)));
+  return s;
+}
+function trace(THREE: typeof T, d: string, h: number) {
   const rs = rings(d);
   const depth = rs.map((r, i) => rs.filter((o, j) => j !== i && inside(r[0], o)).length);
   const v = (r: Ring) => r.map(([x, y]) => new THREE.Vector2(x, h - y));

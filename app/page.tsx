@@ -12,10 +12,13 @@ import { loadEngine } from './lib/engine';
 const ANCHORS = ['perfil', 'retail', 'dota-resultados', 'proyectos', 'contacto', 'resultados', 'repeticion', ...projects.map((p) => p.id)];
 
 // WebGL 2 por hardware: three.js lo exige, y con un renderizador por software el edificio iría a tirones.
+// El contexto de la comprobación es el que usará el edificio (mismas opciones que three): crear dos costaba 0,1-0,4 s y
+// dejaba uno ocupado justo cuando el navegador puede negar el siguiente.
 const webgl = () => {
   try {
-    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
-    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl2', { alpha: true, depth: true, stencil: false, antialias: true, premultipliedAlpha: true, failIfMajorPerformanceCaveat: true });
+    boot.gl = gl;
     return !!gl;
   } catch {
     return false;
@@ -56,15 +59,25 @@ export default function Home() {
     } catch {}
     const manual = asked === '3d' || (!asked && remembered() === '3d');
     if (asked === 'ligero' || (!manual && light())) return go('/portfolio/');
-    if (!webgl()) return go('/portfolio/?sin3d=1');
+    // Justo después de recargar el navegador puede negar el contexto una vez: se insiste antes de renunciar al 3D.
+    let tries = 0;
+    const start = () => {
+      if (!active) return;
+      if (webgl()) return enter();
+      if (++tries > 3) return go('/portfolio/?sin3d=1');
+      setTimeout(start, 250 * tries);
+    };
 
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     const change = () => motion.matches && !manual && go('/portfolio/');
     addEventListener('hashchange', section);
     motion.addEventListener('change', change);
-    document.fonts.ready.then(() => boot.set('fonts', 1));
-    loadEngine().catch(() => {}); // si falla, lo gestiona el edificio al pedirlo
-    import('./ui/Hero').then((m) => active && setBuilding(() => m.default)).catch(() => active && go('/portfolio/'));
+    const enter = () => {
+      document.fonts.ready.then(() => boot.set('fonts', 1));
+      loadEngine().catch(() => {}); // si falla, lo gestiona el edificio al pedirlo
+      import('./ui/Hero').then((m) => active && setBuilding(() => m.default)).catch(() => active && go('/portfolio/'));
+    };
+    start();
     return () => {
       active = false;
       removeEventListener('hashchange', section);

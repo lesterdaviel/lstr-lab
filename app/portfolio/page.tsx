@@ -172,7 +172,7 @@ export default function Portfolio() {
                 <video
                   className="pixel aspect-video w-full bg-night"
                   src="/img/lifesim-noche.mp4"
-                  poster="/img/lifesim-video-poster.png"
+                  poster="/img/lifesim-video-poster.webp"
                   controls data-gameplay
                   muted
                   loop

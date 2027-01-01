@@ -24,7 +24,7 @@ const mono = () => `${getComputedStyle(document.documentElement).getPropertyValu
 const SERIF = "'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif";
 
 // Foto del fundador (la aportó él mismo; cuadrada, 400 × 400).
-export const PORTRAIT = '/img/fundador.png';
+export const PORTRAIT = '/img/fundador.webp';
 
 // Placa conmemorativa del primer secreto, con la fecha en que este visitante lo descubrió.
 const plaqueCanvas = (date: string) =>

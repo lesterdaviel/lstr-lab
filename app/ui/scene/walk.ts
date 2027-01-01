@@ -54,7 +54,23 @@ export function makeWorld(THREE: Three) {
         else grid.set(key(i, k), [id]);
       }
   };
+  // Medir miles de piezas tarda: fromScene solo apunta qué mide y dónde está, y las cajas se calculan al usarse (prime).
+  const todo: [T.BufferGeometry, T.Matrix4, boolean][] = [];
+  const prime = () => {
+    const bb = new THREE.Box3();
+    for (const [g, m, roof] of todo.splice(0)) {
+      if (!g.boundingBox) g.computeBoundingBox();
+      bb.copy(g.boundingBox!).applyMatrix4(m);
+      const dx = bb.max.x - bb.min.x;
+      const dz = bb.max.z - bb.min.z;
+      if (Math.max(dx, dz) < 0.035 || bb.min.x >= 30 || bb.max.x <= -30 || bb.min.z >= 30 || bb.max.z <= -30) continue;
+      const b = box(bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, Math.min(dx, dz) < 1.6);
+      b.roof = roof;
+      add(b);
+    }
+  };
   const query = (x0: number, z0: number, x1: number, z1: number, fn: (b: Box) => void) => {
+    if (todo.length) prime();
     stamp++;
     for (const id of big) fn(boxes[id]);
     for (let i = Math.floor(x0); i <= Math.floor(x1); i++)
@@ -71,7 +87,6 @@ export function makeWorld(THREE: Three) {
   // Una caja por malla visible: lo decorativo diminuto se descarta y lo plano y enorme (forjados, alfombras) solo hace de suelo.
   const fromScene = (root: T.Object3D, skip: Set<T.Object3D>, roofRoot: T.Object3D) => {
     root.updateMatrixWorld(true);
-    const bb = new THREE.Box3();
     const visit = (o: T.Object3D, roof: boolean) => {
       if (skip.has(o) || o.userData.dynamic || (!o.visible && !roof)) return;
       const r = roof || o === roofRoot;
@@ -79,16 +94,7 @@ export function makeWorld(THREE: Three) {
       if (m.isMesh && !(m as T.InstancedMesh).isInstancedMesh && !(m as T.SkinnedMesh).isSkinnedMesh) {
         const mats = [m.material].flat() as T.Material[];
         if (!mats.some((x) => x.colorWrite === false || (x.transparent && x.opacity === 0))) {
-          const g = m.geometry;
-          if (!g.boundingBox) g.computeBoundingBox();
-          bb.copy(g.boundingBox!).applyMatrix4(m.matrixWorld);
-          const dx = bb.max.x - bb.min.x;
-          const dz = bb.max.z - bb.min.z;
-          if (Math.max(dx, dz) >= 0.035 && bb.min.x < 30 && bb.max.x > -30 && bb.min.z < 30 && bb.max.z > -30) {
-            const b = box(bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z, Math.min(dx, dz) < 1.6);
-            b.roof = r;
-            add(b);
-          }
+          todo.push([m.geometry, m.matrixWorld.clone(), r]);
         }
       }
       o.children.forEach((c) => visit(c, r));
@@ -126,7 +132,7 @@ export function makeWorld(THREE: Three) {
     });
     return hit;
   };
-  return { boxes, add, query, fromScene, blocked };
+  return { boxes, add, prime, query, fromScene, blocked };
 }
 export type World = ReturnType<typeof makeWorld>;
 

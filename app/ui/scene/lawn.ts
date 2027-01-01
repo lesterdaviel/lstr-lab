@@ -167,10 +167,15 @@ export function makeLawnBlades(THREE: Three, renderer: T.WebGLRenderer, scene: T
   mesh.visible = false;
 
   const last = new THREE.Vector2(Infinity, Infinity);
+  let dens = 1;
   const R2 = (FAR + 0.8) ** 2;
   return {
     mesh,
     count,
+    // Densidad (0-1): la calidad AUTO quita matas repartidas por igual, sin dejar calvas.
+    density(d: number) {
+      if (d !== dens) (dens = d), last.set(Infinity, Infinity);
+    },
     update(cp: T.Vector3) {
       const on = cp.y < 7 && cp.x > x0 - FAR && cp.x < x1 + FAR && cp.z > z0 - FAR && cp.z < z1 + FAR;
       mesh.visible = on;
@@ -180,6 +185,7 @@ export function makeLawnBlades(THREE: Three, renderer: T.WebGLRenderer, scene: T
       const ic = mesh.instanceColor!.array as Float32Array;
       let n = 0;
       for (let i = 0; i < count && n < im.length / 16; i++) {
+        if ((i * 0.618034) % 1 > dens) continue;
         const dx = P[i * 2] - cp.x;
         const dz = P[i * 2 + 1] - cp.z;
         if (dx * dx + dz * dz > R2) continue;

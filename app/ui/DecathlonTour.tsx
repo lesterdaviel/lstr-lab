@@ -5,21 +5,21 @@ import { useState } from 'react';
 const STOPS = [
   {
     tab: 'Comprar',
-    img: '/img/decathlon-cesta.png',
+    img: '/img/decathlon-cesta.webp',
     alt: 'Cesta en la caja 1 del Decathlon: chaqueta cortavientos 19,99 € y gorra de running 6,99 €',
     title: 'Una tienda que se recorre entera',
     text: 'Secciones con su cartel, prendas con precio, cesta y cajas con o sin dependiente. Si no te llega el saldo, no pagas.',
   },
   {
     tab: 'Preguntar',
-    img: '/img/decathlon-running.png',
+    img: '/img/decathlon-running.webp',
     alt: 'Diálogo con el dependiente de la sección de running',
     title: 'Cada sección tiene quien te atiende',
     text: 'El dependiente de running pregunta cuántos kilómetros haces antes de aconsejarte. Cada sección tiene sus propias respuestas.',
   },
   {
     tab: 'Trabajar',
-    img: '/img/decathlon-cajas.png',
+    img: '/img/decathlon-cajas.webp',
     alt: 'Zona de cajas del Decathlon con empleados de uniforme azul a las 16:53',
     title: 'Y también se puede trabajar aquí',
     text: 'Firmas con Marta y fichas a tu hora. Dependiente: lunes, miércoles y viernes de 10 a 16 por 60 €. Con cuatro buenos turnos llega el ascenso a responsable de montaña. Con tres faltas, se acaba el contrato.',

@@ -1,4 +1,5 @@
 import type * as T from 'three';
+import type { Loaders } from './loaders';
 import { contactShadow } from './materials';
 
 // Personajes de LSTR LAB: figuras estilizadas premium (low poly semirrealista) generadas por código.
@@ -544,7 +545,7 @@ const torsoAt = (y: number, f: boolean) => {
 type Lv = 0 | 1 | 2;
 type Shade = { c: T.Color; m: V3 };
 
-export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => void)[], cam: () => T.Camera | null, near0 = 16, lazy = false) {
+export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => void)[], cam: () => T.Camera | null, near0 = 16, lazy = false, model: Loaders['model']) {
   // lazy: las mallas lejanas se generan después de la primera imagen, una por fotograma (en ella miden unos píxeles).
   const queue: (() => void)[] = [];
   // ---------- avatares bajo demanda ----------
@@ -553,8 +554,7 @@ export function makePeople(THREE: Three, merge: Merge, anim: ((t: number) => voi
   const loadAvatar = (id: string) => {
     let a = avatars.get(id);
     if (!a)
-      avatars.set(id, (a = import('three/examples/jsm/loaders/GLTFLoader.js').then(async ({ GLTFLoader }) => {
-        const g = await new GLTFLoader().loadAsync(`/models/people/${id}.glb`);
+      avatars.set(id, (a = model(`/models/people/${id}.glb`).then((g) => {
         let m: T.SkinnedMesh | undefined;
         g.scene.traverse((o) => (o as T.SkinnedMesh).isSkinnedMesh && (m = o as T.SkinnedMesh));
         const mat = m!.material as T.MeshStandardMaterial;

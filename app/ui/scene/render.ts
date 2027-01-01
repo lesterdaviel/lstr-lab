@@ -25,10 +25,11 @@ export function deviceQuality(): Quality {
 }
 export const QUALITY = {
   // Ciudad: mid = densidad del barrio intermedio, far = del skyline, cars/bikes = tráfico, extras = gente, pájaros y hojas.
-  high: { dpr: 2, shadow: 2048, ao: true, aoSamples: 12, bloom: true, vol: true, tex: 1024, probe: 256, samples: 4, city: { mid: 1, far: 1, cars: 12, extras: true, tex: 512 } },
+  // lawn: fracción de matas de césped 3D alrededor de la cámara.
+  high: { dpr: 2, shadow: 2048, lawn: 1, ao: true, aoSamples: 12, bloom: true, vol: true, tex: 1024, probe: 256, samples: 4, city: { mid: 1, far: 1, cars: 12, extras: true, tex: 512 } },
   // Medio sin GTAO: medido, costaba +6 ms (lo mismo que alto). Lo cubren las sombras de contacto y la AO de las texturas.
-  medium: { dpr: 1.5, shadow: 2048, ao: false, aoSamples: 6, bloom: true, vol: false, tex: 512, probe: 128, samples: 4, city: { mid: 0.8, far: 0.6, cars: 8, extras: true, tex: 512 } },
-  low: { dpr: 1.5, shadow: 1024, ao: false, aoSamples: 0, bloom: false, vol: false, tex: 512, probe: 0, samples: 2, city: { mid: 0.55, far: 0.35, cars: 4, extras: false, tex: 256 } },
+  medium: { dpr: 1.5, shadow: 2048, lawn: 0.75, ao: false, aoSamples: 6, bloom: true, vol: false, tex: 512, probe: 128, samples: 4, city: { mid: 0.8, far: 0.6, cars: 8, extras: true, tex: 512 } },
+  low: { dpr: 1.5, shadow: 1024, lawn: 0.4, ao: false, aoSamples: 0, bloom: false, vol: false, tex: 512, probe: 0, samples: 2, city: { mid: 0.55, far: 0.35, cars: 4, extras: false, tex: 256 } },
 } as const;
 
 // Ambientes. Temperaturas de referencia: mañana ~5000 K con sol bajo del este, día 5500 K, hora dorada ~2900 K, hora azul y luna frías.
@@ -358,6 +359,15 @@ void main(){
       sun.shadow.normalBias = 0.008 + (0.014 * r) / 13;
       sun.position.copy(sun.target.position).addScaledVector(cur.dir, 35);
     },
+    // Tamaño del mapa de sombras (calidad AUTO): three crea el nuevo en el siguiente refresco.
+    shadowSize(n: number) {
+      n = Math.max(768, n);
+      if (sun.shadow.mapSize.x === n) return;
+      sun.shadow.mapSize.set(n, n);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      renderer.shadowMap.needsUpdate = true;
+    },
     dispose: () => {
       Object.values(probes).forEach((t) => t.dispose());
       pmrem.dispose();
@@ -387,6 +397,12 @@ export function makeEarlyCompiler(THREE: Three, renderer: T.WebGLRenderer, scene
   const plain = isPlain(THREE);
   const seen = new Set<string>();
   const flat = new THREE.MeshStandardMaterial({ vertexColors: true });
+  const probe = (g: T.BufferGeometry, m: T.Material) => {
+    const o = new THREE.InstancedMesh(g, m, 1);
+    o.setColorAt(0, new THREE.Color());
+    o.receiveShadow = true;
+    return o;
+  };
   // Las sombras usan su propio material por variante (recorte, instancias, esqueleto): también se adelanta.
   const flip = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide } as Record<number, T.Side>;
   const run = (o: T.Mesh, m: T.Material, tag: string) => {
@@ -407,10 +423,11 @@ export function makeEarlyCompiler(THREE: Three, renderer: T.WebGLRenderer, scene
     const prev = renderer.getRenderTarget();
     renderer.setRenderTarget(rt);
     const visit = (ob: T.Object3D) => {
-      const o = ob as T.Mesh;
+      let o = ob as T.Mesh;
       const m = o.material as T.MeshStandardMaterial;
       if (!o.isMesh || !m || Array.isArray(m)) return;
       if (m.isMeshStandardMaterial) o.receiveShadow = true;
+      if (o.userData.many) (o = probe(o.geometry, m)), (o.castShadow = true); // acabará instanciado
       const solo = (o as T.InstancedMesh).isInstancedMesh || (o as T.SkinnedMesh).isSkinnedMesh;
       if (solo || !plain(m) || o.userData.dynamic || m.side !== THREE.FrontSide) run(o, m, 'c'); // lo liso y quieto se funde después con color por vértice
       if (o.castShadow && m.visible && m.type !== 'ShaderMaterial') {
@@ -436,6 +453,7 @@ export function makeEarlyCompiler(THREE: Three, renderer: T.WebGLRenderer, scene
         o.receiveShadow = true;
         renderer.compile(o, camera, stage);
       }
+      renderer.compile(probe(new THREE.BoxGeometry().deleteAttribute('uv'), new THREE.MeshStandardMaterial()), camera, stage); // liso instanciado
     }
     renderer.setRenderTarget(prev);
   };
@@ -445,7 +463,7 @@ export function makeEarlyCompiler(THREE: Three, renderer: T.WebGLRenderer, scene
 // Lo animado se detecta muestreando las animaciones durante t0 segundos: lo que cambia se queda como estaba.
 // Cada fusión cuelga de su raíz (planta, cubierta, terraza o escena) para que abrir plantas siga funcionando.
 // pause: cede el hilo entre tandas del muestreo (la página sigue respondiendo mientras se analiza).
-export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) => T.BufferGeometry | null, scene: T.Scene, roots: T.Object3D[], anim: ((t: number) => void)[], t0: number, pause: () => Promise<void> = async () => {}) {
+export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) => T.BufferGeometry | null, scene: T.Object3D, roots: T.Object3D[], anim: ((t: number) => void)[], t0: number, pause: () => Promise<void> = async () => {}) {
   const all: T.Object3D[] = [];
   scene.traverse((o) => all.push(o));
   // Todo lo iluminado recibe sombras: mezclar unos que sí y otros que no duplicaba casi cada programa y partía los lotes.
@@ -491,6 +509,7 @@ export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) =
   const inv = new THREE.Matrix4();
   const rel = new THREE.Matrix4();
   const groups = new Map<string, { root: T.Object3D; mesh: T.Mesh; material: T.Material; geos: T.BufferGeometry[]; list: T.Mesh[] }>();
+  const sites: [T.Mesh, T.Object3D][] = [];
   for (const o of all) {
     const mesh = o as T.Mesh;
     if (!mesh.isMesh || (mesh as T.InstancedMesh).isInstancedMesh || (mesh as T.SkinnedMesh).isSkinnedMesh || Array.isArray(mesh.material)) continue;
@@ -503,7 +522,62 @@ export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) =
         break;
       }
     }
-    if (!root) continue;
+    if (root) sites.push([mesh, root]);
+  }
+  // Lo repetido se instancia: misma geometría y acabado, una sola copia en memoria, con un matiz propio por pieza. Por
+  // debajo de MANY vértices ahorrados se funde con el resto, que cuesta menos llamadas de dibujo que instanciarlo.
+  const MANY = 12000;
+  const shape = new Map<T.BufferGeometry, string>();
+  const shapeOf = (g: T.BufferGeometry) => {
+    let k = shape.get(g);
+    if (k === undefined) {
+      // Huella: atributos y una muestra de vértices. Muchas piezas iguales se crean por separado.
+      const { position: p, uv } = g.attributes;
+      const at: (string | number)[] = [Object.keys(g.attributes).sort().join(), p.count, g.index?.count ?? 0];
+      for (let i = 0; i < 9; i++) {
+        const v = Math.floor((i * (p.count - 1)) / 8);
+        at.push(p.getX(v).toFixed(4), p.getY(v).toFixed(4), p.getZ(v).toFixed(4), uv ? uv.getX(v).toFixed(3) + uv.getY(v).toFixed(3) : '');
+      }
+      shape.set(g, (k = at.join()));
+    }
+    return k;
+  };
+  const same = new Map<string, { root: T.Object3D; list: T.Mesh[] }>();
+  for (const [mesh, root] of sites) {
+    const m = mesh.material as T.MeshStandardMaterial;
+    const mat = plain(m) ? [m.roughness, m.metalness, m.side, m.envMapIntensity].join() : m.uuid;
+    const k = [root.id, mat, +mesh.castShadow, mesh.renderOrder, mesh.layers.mask, shapeOf(mesh.geometry)].join('|');
+    const e = same.get(k);
+    if (e) e.list.push(mesh);
+    else same.set(k, { root, list: [mesh] });
+  }
+  const done = new Set<T.Mesh>();
+  let r = 5;
+  const tint = () => 0.93 + ((r = (r * 16807) % 2147483647) / 2147483647) * 0.14;
+  const paint = new THREE.Color();
+  for (const { root, list } of same.values()) {
+    const [first] = list;
+    const m = first.material as T.MeshStandardMaterial;
+    if (!m.isMeshStandardMaterial || (!first.userData.many && (m.transparent || (list.length - 1) * first.geometry.attributes.position.count < MANY))) continue;
+    const flat = plain(m);
+    let mat = m;
+    if (flat) (mat = m.clone()), mat.color.set('#ffffff');
+    const im = new THREE.InstancedMesh(first.geometry, mat, list.length);
+    inv.copy(root.matrixWorld).invert();
+    list.forEach((o, i) => {
+      im.setMatrixAt(i, rel.multiplyMatrices(inv, o.matrixWorld));
+      im.setColorAt(i, (flat ? paint.copy((o.material as T.MeshStandardMaterial).color) : paint.set('#ffffff')).multiplyScalar(tint()));
+      done.add(o);
+    });
+    im.castShadow = first.castShadow;
+    im.receiveShadow = first.receiveShadow;
+    im.renderOrder = first.renderOrder;
+    im.layers.mask = first.layers.mask;
+    root.add(im);
+    list.forEach((o) => o.removeFromParent());
+  }
+  for (const [mesh, root] of sites) {
+    if (done.has(mesh)) continue;
     let g = mesh.geometry;
     let material = mesh.material as T.Material;
     if (plain(material as T.MeshStandardMaterial)) {
@@ -522,7 +596,11 @@ export async function mergeStatic(THREE: Three, merge: (g: T.BufferGeometry[]) =
     let e = groups.get(key);
     if (!e) groups.set(key, (e = { root, mesh, material, geos: [], list: [] }));
     inv.copy(root.matrixWorld).invert();
-    e.geos.push(g.clone().applyMatrix4(rel.multiplyMatrices(inv, mesh.matrixWorld)));
+    // Solo se copia lo que cambia (posición, normal y tangente): clone() volvía a construir cada caja y cada cilindro.
+    const c = new THREE.BufferGeometry();
+    for (const [n, a] of Object.entries(g.attributes)) c.setAttribute(n, n === 'position' || n === 'normal' || n === 'tangent' ? a.clone() : a);
+    c.setIndex(g.index);
+    e.geos.push(c.applyMatrix4(rel.multiplyMatrices(inv, mesh.matrixWorld)));
     e.list.push(mesh);
   }
   let merged = 0;

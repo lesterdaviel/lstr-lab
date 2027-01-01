@@ -399,22 +399,21 @@ export function makeMaterials(THREE: Three, texSize = 0) {
   // no provocar tirones. Si uno falla, se queda el dibujado.
   const clones = new Map<T.Texture, T.Texture[]>();
   const ready: (() => void)[] = [];
-  const scan = async () => {
+  // Una textura dibujada pasa a ser la comprimida: mismos datos en la GPU para todos sus clones, cada uno con su repetición.
+  const squeeze = (t: T.Texture, z: T.CompressedTexture) => {
+    Object.assign(t, { source: z.source, mipmaps: z.mipmaps, format: z.format, type: z.type, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: false, flipY: false, isCompressedTexture: true });
+    t.needsUpdate = true;
+  };
+  const scan = async (load: (url: string) => Promise<T.CompressedTexture>) => {
     await Promise.all(SCANNED.map(async (k) => {
       try {
-        const imgs = await Promise.all(['c', 'n', 'r'].map(async (m) => {
-          const im = new Image();
-          im.src = `/tex/${texSize}/${k}-${m}.webp`;
-          await im.decode();
-          return im;
-        }));
+        const maps = await Promise.all(['c', 'n', 'r'].map((m) => load(`/tex/${texSize}/${k}-${m}.ktx2`)));
         const [n, r] = derive(k);
         [TEX[k], n, r].forEach((t, i) =>
           ready.push(() => {
             const all = [t, ...(clones.get(t) ?? [])];
             all.forEach((c) => c.dispose()); // otro tamaño: la textura de GPU se reserva de nuevo
-            t.source.data = imgs[i];
-            all.forEach((c) => (c.needsUpdate = true));
+            all.forEach((c) => squeeze(c, maps[i]));
           }));
       } catch {
         const redraw = full.get(TEX[k]);
@@ -543,6 +542,7 @@ roughnessFactor = clamp(roughnessFactor * (1.0 + (0.5 - mcr) * uAmt * 0.8), 0.04
       const [n, r] = derive(k);
       const [map, normalMap, orm] = [TEX[k], n, r].map((t) => {
         const c = t.clone();
+        if ((t as T.CompressedTexture).isCompressedTexture) Object.assign(c, { isCompressedTexture: true }); // copy() no lo conserva
         clones.set(t, [...(clones.get(t) ?? []), c]);
         c.repeat.set(rx, ry);
         if (o.rot) {

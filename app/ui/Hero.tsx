@@ -14,7 +14,7 @@ import { DISCARDED, GITHUB as GH, LAB, LIFESIM, project } from '../data/projects
 import { AGENTS } from './agents';
 import { Logo } from './brand/Logo';
 import { makeMaterials } from './scene/materials';
-import { buildInteriors } from './scene/interiors';
+import type { LifesimTable } from './scene/interiors/kit';
 import { makePeople } from './scene/people';
 import { auditPlacement, type Zone, type Issue } from './scene/audit';
 import { createAtmosphere, deviceQuality, isQ, localMood, makeEarlyCompiler, mergeStatic, pickQuality, QUALITY, softLights, type Mood, type Quality } from './scene/render';
@@ -24,6 +24,8 @@ import { makeWorld, makeWalker, buildLift, buildBounds, FP, STOPS, type Box, typ
 import { makeFpAudio, type FpAudio } from './scene/fpaudio';
 import { buildStreets, buildCity, type City } from './scene/city';
 import { makeLawnBlades } from './scene/lawn';
+import { makeLoaders } from './scene/loaders';
+import { makeCards, shootCards } from './scene/cards';
 import { makeVolumetric } from './scene/volumetric';
 import { makePlanarFloor } from './scene/planar';
 import { openContactCard } from './BusinessCard';
@@ -78,7 +80,7 @@ const FLOORS: Floor[] = [
     status: P.lifesim.status,
     tech: P.lifesim.tech.split(' · '),
     role: `Proyecto propio: diseño el juego y el equipo de agentes de IA que lo programa. ${LIFESIM.commits} commits y unas ${LIFESIM.lines.slice(1)} líneas de TypeScript (${LIFESIM.asOf}).`,
-    shots: [['/img/plaza-dia.png', 'La plaza del metro de día'], ['/img/plaza-tarde.png', 'La plaza al atardecer'], ['/img/plaza-noche.png', 'La plaza de noche'], ['/img/decathlon-running.png', 'Dentro del Decathlon']],
+    shots: [['/img/plaza-dia.webp', 'La plaza del metro de día'], ['/img/plaza-tarde.webp', 'La plaza al atardecer'], ['/img/plaza-noche.webp', 'La plaza de noche'], ['/img/decathlon-running.webp', 'Dentro del Decathlon']],
     play: ['Jugar LIFE//SIM', play(P.lifesim.demo, 'LIFE//SIM')],
     section: ['Ver el proyecto ↗', goTo('#lifesim')],
     repo: P.lifesim.code,
@@ -265,6 +267,8 @@ const ROOFTOP: Floor = {
   ],
 };
 const VIEWS = [...FLOORS, RECEPTION, ROOFTOP];
+// Cada planta es un módulo aparte: se descarga y se construye al pedirla (rótulo, cursor encima o ascensor), nunca al entrar.
+const PLAN = [() => import('./scene/interiors/lifesim'), () => import('./scene/interiors/dota'), () => import('./scene/interiors/agentes'), () => import('./scene/interiors/lab')];
 const VIEW_IDS = ['lifesim', 'dota', 'agents', 'lab', 'reception', 'rooftop'];
 
 const NUM = ['01', '02', '03', '04', '00', 'AZ'];
@@ -351,6 +355,9 @@ export default function Hero() {
   useEffect(() => {
     if (failed) boot.fail();
   }, [failed]);
+  const [load, setLoad] = useState<Record<number, number>>({}); // % de cada planta mientras se carga
+  const breaks = useRef(0); // pérdidas de contexto de esta visita
+  const meter = useRef<HTMLParagraphElement>(null);
   const [gen, setGen] = useState(0); // sube al recuperar el contexto WebGL: la escena se reconstruye entera
   const [focus, setFocus] = useState<Spot | null>(null);
   const focusRef = useRef(focus);
@@ -441,6 +448,7 @@ export default function Hero() {
     let dead = false;
     let cleanup = () => {};
     const CANCEL = new Error('cancel');
+    let rendererLost = () => false; // con el contexto perdido, los errores de la construcción los resuelve la recuperación
     (async () => {
       if (SECTIONS.includes(location.hash)) return location.replace(`/portfolio/${location.hash}`);
       const [THREE, { OrbitControls }, { RoundedBoxGeometry }, { EffectComposer }, { RenderPass }, { GTAOPass }, { UnrealBloomPass }, { OutputPass }, { ShaderPass }, { mergeGeometries }, PassKit] = await loadEngine();
@@ -448,12 +456,21 @@ export default function Hero() {
       if (dead) return;
       softLights(THREE);
       const host = wrap.current!;
-      let renderer: T.WebGLRenderer;
-      try {
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      } catch {
-        return setFailed(true);
+      // Al recargar, el contexto de la página anterior puede seguir ocupado y el navegador niega uno nuevo durante un
+      // instante: se insiste antes de darlo por imposible.
+      let made: T.WebGLRenderer | null = null;
+      for (let k = 0; k < 4 && !made; k++) {
+        try {
+          const gl = boot.gl;
+          boot.gl = null;
+          made = new THREE.WebGLRenderer(gl && !gl.isContextLost() ? { canvas: gl.canvas, context: gl } : { antialias: true, alpha: true });
+        } catch {
+          await new Promise((r) => setTimeout(r, 300 * (k + 1)));
+          if (dead) return;
+        }
       }
+      if (!made) return setFailed(true);
+      const renderer = made;
       const rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
       let quality = pickQuality();
       let autoQ = !new URLSearchParams(location.search).has('q') && !isQ(localStorage.getItem('lstr:q'));
@@ -480,21 +497,31 @@ export default function Hero() {
       renderer.domElement.className = 'absolute inset-0 h-full w-full touch-none';
       renderer.domElement.setAttribute('aria-hidden', 'true');
       host.prepend(renderer.domElement);
-      // Pérdida del contexto WebGL (GPU reiniciada, demasiadas pestañas): se para el bucle y se muestra la alternativa HTML;
-      // al recuperarlo se reconstruye la escena (el mapa de entorno y los render targets no sobreviven).
+      // Pérdida del contexto WebGL (GPU reiniciada, demasiadas pestañas): se para el bucle y vuelve el velo de carga. Al
+      // recuperarlo se reconstruye la escena (el mapa de entorno y los render targets no sobreviven). Si no vuelve en
+      // 5 s, o se pierde tres veces, queda la alternativa HTML: nunca el fondo vacío.
       let lost = false;
+      let giveUp: ReturnType<typeof setTimeout> | undefined;
       const onLost = (e: Event) => {
         e.preventDefault();
         track('render_error', { kind: 'webglcontextlost' });
         lost = true;
         setOpen(-1);
-        setFailed(true);
+        setReady(false);
+        setLoad({});
+        if (++breaks.current > 2) return setFailed(true);
+        boot.reopen('Recuperando la escena 3D');
+        giveUp = setTimeout(() => setFailed(true), 5000);
       };
       const onRestored = () => {
+        clearTimeout(giveUp);
+        if (breaks.current > 2) return;
         setFailed(false);
         setHover(-1);
+        boot.reopen('Recuperando la escena 3D');
         setGen((g) => g + 1);
       };
+      rendererLost = () => lost;
       renderer.domElement.addEventListener('webglcontextlost', onLost);
       renderer.domElement.addEventListener('webglcontextrestored', onRestored);
       // La escena se construye por fases que devuelven el hilo al navegador entre una y otra: la interfaz, los enlaces y
@@ -506,8 +533,16 @@ export default function Hero() {
         boot.set('scene', Math.min(0.98, ++stage / STAGES));
         // El controlador solo avanza el enlace de un programa cuando se le pregunta por él.
         renderer.info.programs?.forEach((p) => (p as unknown as { isReady: () => boolean }).isReady());
-        await new Promise<void>((r) => setTimeout(r, 0));
+        // Mensaje y no temporizador: cede el hilo igual, sin esperar a que la GPU (ocupada enlazando) pinte el velo.
+        await new Promise<void>((r) => {
+          const { port1, port2 } = new MessageChannel();
+          port1.onmessage = () => (port1.close(), r());
+          port2.postMessage(0);
+        });
         if (!dead) return;
+        clearTimeout(giveUp);
+        renderer.domElement.removeEventListener('webglcontextlost', onLost);
+        renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
         renderer.dispose();
         renderer.forceContextLoss();
         renderer.domElement.remove();
@@ -539,10 +574,10 @@ export default function Hero() {
         mesh(new RoundedBoxGeometry(w, h, d, 2, Math.min(0.045, Math.min(w, h, d) * 0.22)), c, x, y + h / 2, z, p);
       const glow = (c: string, i = 1.4) => new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: i * 2.2 });
 
-      const kit: Kit = { THREE, RBox: RoundedBoxGeometry, M: makeMaterials(THREE, QUALITY[quality].tex), anim: [] };
+      const kit: Kit = { THREE, RBox: RoundedBoxGeometry, M: makeMaterials(THREE, QUALITY[quality].tex), anim: [], merge: (g) => mergeGeometries(g, false) };
       // Con «ahorro de datos» activado se queda la versión procedural: ni texturas escaneadas ni avatares.
       const frugal = !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-      if (!frugal) kit.M.scan();
+      const files = makeLoaders(renderer);
       // Cielo HDR, sol, luz ambiente y ambientes (día, atardecer, noche).
       const atm = createAtmosphere(THREE, renderer, scene, kit.M, quality);
       atm.setMood(moodRef.current, true);
@@ -682,7 +717,7 @@ export default function Hero() {
       await pause();
 
       // Utilidades: pantallas dibujadas en canvas que se refrescan solas, y personas con articulaciones.
-      const screen = (w: number, h: number, draw: (c: CanvasRenderingContext2D, t: number) => void, fps = 8) => {
+      const screen = (w: number, h: number, draw: (c: CanvasRenderingContext2D, t: number) => void, fps = 8, to = anim) => {
         const cv = document.createElement('canvas');
         cv.width = w;
         cv.height = h;
@@ -692,7 +727,7 @@ export default function Hero() {
         tex.anisotropy = 4;
         draw(c, 0);
         let last = 0;
-        anim.push((t) => {
+        to.push((t) => {
           if (t - last < 1 / fps) return;
           last = t;
           draw(c, t);
@@ -708,14 +743,14 @@ export default function Hero() {
         return o;
       };
       // Personajes (módulo people): mallas con esqueleto, tres niveles de detalle y vida ambiental propia.
-      const crowd = makePeople(THREE, mergeGeometries, anim, () => camera, quality === 'low' ? 8 : 16, !ach.dev);
+      const crowd = makePeople(THREE, mergeGeometries, anim, () => camera, quality === 'low' ? 8 : 16, !ach.dev, files.model);
       const { person, stride } = crowd;
       await pause();
 
-      // Interiores de cada planta (mobiliario, personas y pantallas) y su capa de detalle fino.
-      const { details, lifesim: table } = buildInteriors({ THREE, M: kit.M, anim, RBox: RoundedBoxGeometry, screen, people: crowd }, floors);
-      early();
-      await pause();
+      // Interior de cada planta ya cargada (mobiliario, personas y pantallas) y su capa de detalle fino. Los crea need().
+      type Floor = { body: T.Group; det: T.Group; anim: ((t: number) => void)[] };
+      const bodies: (Floor | undefined)[] = [];
+      let table: LifesimTable | undefined;
       const nLobby = scene.children.length; // recepción: lo que añaden buildLobby y buildReception
       const lobby = buildLobby(kit, scene, crowd);
       const mirror = quality === 'high' ? makePlanarFloor(THREE, renderer, scene, lobby.floor, SLAB) : null;
@@ -767,8 +802,7 @@ export default function Hero() {
         const zones: Zone[] = floors.flatMap((g, f) => {
           const { W, D } = size(f);
           const p = g.position;
-          const own = g.children.slice(g.userData.shellN).flatMap((o) => (details.includes(o as T.Group) ? o.children : [o]));
-          const zs: Zone[] = [{ name: `planta ${String(f + 1).padStart(2, '0')}`, objects: own.filter((o) => o.name !== 'cristal'), inside: B(p.x - W / 2 + 0.12, p.y + SLAB, p.z - D / 2 + 0.12, p.x + W / 2, p.y + FH - 0.18, p.z + D / 2), floor: p.y + 0.17, solids: own.filter((o) => o.name === 'cristal') }];
+          const zs: Zone[] = [];
           const ter = terraces[f];
           const up = floors[f + 1];
           if (up) {
@@ -807,7 +841,7 @@ export default function Hero() {
       const fence = buildBounds(kit, scene);
       early();
       const world = makeWorld(THREE);
-      world.fromScene(scene, new Set<T.Object3D>([...crowd.people.map((q) => q.g), rec.hit, top.hit, table.hit, top.skyline]), top.group);
+      world.fromScene(scene, new Set<T.Object3D>([...crowd.people.map((q) => q.g), rec.hit, top.hit, top.skyline]), top.group);
       fence.forEach(world.add);
       const fpDyn: Box[] = [];
       const peoplePos: number[][] = [];
@@ -816,7 +850,7 @@ export default function Hero() {
       // Lo que no se mueve se fusiona por material: de ~5900 a unos cientos de draw calls.
       const T0 = 24;
       await pause();
-      await mergeStatic(THREE, (g) => mergeGeometries(g, false), scene, [scene, roof, ...floors, ...cuts, ...terraces, ...details, lobby.lid, top.group, top.skyline], anim, T0, pause);
+      await mergeStatic(THREE, (g) => mergeGeometries(g, false), scene, [scene, roof, ...floors, ...cuts, ...terraces, lobby.lid, top.group, top.skyline], anim, T0, pause);
       await pause();
       top.group.visible = false;
       // Distrito urbano: lo cercano ya está; el barrio, el skyline y la sierra se completan por etapas tras el primer fotograma.
@@ -824,6 +858,9 @@ export default function Hero() {
       // El barrio no entra en la primera imagen: se construye y compila aparte y se incorpora cuando está listo.
       scene.remove(city.root);
       let district: 'building' | 'compiling' | 'ready' = 'building';
+      let cards: ReturnType<typeof makeCards> | null = null;
+      const atlas = files.texture('/tex/plantas.ktx2');
+      atlas.catch(() => {}); // sin tarjetas, las plantas sin cargar se ven vacías
       await pause();
       let chosenNow = false;
       let flare = 0; // destello dorado de recepción al descubrir el primer secreto
@@ -845,7 +882,6 @@ export default function Hero() {
       const origin = new THREE.Object3D(); // ancla de recepción y azotea: sus puntos ya van en coordenadas de escena
       scene.add(origin);
       const anchors = [...floors, origin, origin];
-      details.forEach((d) => (d.visible = false)); // nivel de detalle: lo fino solo aparece al entrar en la planta
 
       const v = new THREE.Vector3();
       // Cámara: máquina de estados exterior → entrando → interior → saliendo.
@@ -985,7 +1021,7 @@ export default function Hero() {
           vtex.minFilter = THREE.LinearFilter;
           vtex.magFilter = THREE.NearestFilter;
           vtex.generateMipmaps = false;
-          vid.onplaying = () => (table.scr.map = vtex);
+          vid.onplaying = () => void (table && (table.scr.map = vtex));
           vid.onplay = vid.onpause = () => setPaused(vid.paused);
           vid.onended = () => {
             clip = (clip + 1) % CLIPS.length;
@@ -996,7 +1032,7 @@ export default function Hero() {
           vid.onerror = () => {
             broken = true;
             wantPlay = false;
-            table.scr.map = table.poster;
+            if (table) table.scr.map = table.poster;
             setVidErr(true);
             setPaused(true);
           };
@@ -1020,10 +1056,10 @@ export default function Hero() {
         const W = host.clientWidth;
         const H = host.clientHeight;
         const band = W < 640 ? 84 : 76;
-        const [sw, sh] = table.size;
+        const [sw, sh] = table!.size;
         const px = Math.min((W * 0.92) / sw, (H - band * 2) / sh);
         const d = sh / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * ((sh * px) / H));
-        return { t: anchors[0].localToWorld(new THREE.Vector3(...table.at)), s: new THREE.Spherical(d, 1e-4, 0), d };
+        return { t: anchors[0].localToWorld(new THREE.Vector3(...table!.at)), s: new THREE.Spherical(d, 1e-4, 0), d };
       };
       const endPresent = () => {
         presenting = false;
@@ -1185,6 +1221,7 @@ export default function Hero() {
         if (!fp && focusRef.current?.kind === 'contact') api.current?.unfocus();
       };
       addEventListener('contact:close', onContactClose);
+      let dwell: ReturnType<typeof setTimeout> | undefined;
       api.current = {
         cards: (on) => rec.lift(on),
         open: (i) => {
@@ -1198,6 +1235,7 @@ export default function Hero() {
           if (phase === 'exterior') saved = { pos: camera.position.clone(), target: controls.target.clone() };
           setHint(false);
           opened = i;
+          void need(i); // se construye durante el vuelo de cámara
           phase = 'entering';
           inspecting = false;
           floorSaved = null;
@@ -1249,6 +1287,7 @@ export default function Hero() {
         // Modo presentación: la cámara sube sobre la mesa y mira la pantalla de frente; la sala se atenúa.
         present: () => {
           if (opened !== 0 || presenting || phase !== 'interior') return;
+          if (!table) return void need(0).then(() => table && api.current?.present()); // aún cargando: se abre al terminar
           presenting = true;
           ach.flag('present:lifesim');
           back = inspecting && floorSaved ? floorSaved : curKey();
@@ -1306,6 +1345,8 @@ export default function Hero() {
         hover: (i) => {
           hovered = i;
           setHover(i);
+          clearTimeout(dwell);
+          if (i >= 0) dwell = setTimeout(() => !dead && void need(i), 120); // pasar de largo no descarga nada
         },
         mood: (m) => {
           atm.setMood(m);
@@ -1811,7 +1852,9 @@ export default function Hero() {
           stepAcc = 0;
           audio?.step(inCab ? 'metal' : lvl === 5 ? 'deck' : lvl >= 0 && lvl < 4 ? 'wood' : 'stone');
         }
+        if (lift.L.target >= 1) void need(lift.L.target - 1);
         if (lvl !== fpLevel) {
+          void need(lvl);
           if (lvl === 4 && wasOut) ach.flag('fp:door');
           if (lvl >= 0) {
             ach.flag(`fp:lvl:${VIEW_IDS[lvl]}`);
@@ -1902,7 +1945,7 @@ export default function Hero() {
         const r = renderer.domElement.getBoundingClientRect();
         ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
         ray.setFromCamera(ndc, camera);
-        return ray.intersectObject(table.hit, false).length > 0;
+        return !!table && ray.intersectObject(table.hit, false).length > 0;
       };
       let down: [number, number] | null = null;
       const onDown = (e: PointerEvent) => {
@@ -1949,8 +1992,14 @@ export default function Hero() {
       let cool = 0;
       let upWait = 3;
       let sinceUp = 99;
+      // Objetivo: 60 fps en escritorio; en móvil, 30 estables (bajar por debajo de ~32 fps, subir solo con holgura).
+      const [slow, fast] = matchMedia('(pointer: coarse)').matches ? [31, 23] : [19, 17.5];
       const applyScale = () => {
-        const base = Math.min(devicePixelRatio, QUALITY[quality].dpr);
+        const s = QUALITY[quality];
+        const last = si === SCALES.length - 1; // último paso antes de cambiar de perfil: también sombras y césped
+        atm.shadowSize(last ? s.shadow / 2 : s.shadow);
+        lawn?.density(last ? s.lawn * 0.7 : s.lawn);
+        const base = Math.min(devicePixelRatio, s.dpr);
         renderer.setPixelRatio(Math.max(Math.min(0.75, base), base * SCALES[si]));
         resize();
       };
@@ -1982,7 +2031,7 @@ export default function Hero() {
         win = wn = 0;
         cool = Math.max(0, cool - 0.5);
         sinceUp += 0.5;
-        if (ms > 19) {
+        if (ms > slow) {
           good = 0;
           if (cool > 0) return;
           cool = 1.5;
@@ -1991,7 +2040,7 @@ export default function Hero() {
             si++;
             applyScale();
           } else if (quality !== 'low') setTier(TIERS[TIERS.indexOf(quality) - 1]);
-        } else if (ms < 17.5) {
+        } else if (ms < fast) {
           good += 0.5;
           if (good < upWait || cool > 0) return;
           good = 0;
@@ -2075,6 +2124,14 @@ export default function Hero() {
         renderer.setRenderTarget(prev);
         return done;
       };
+      atlas.then(async (t) => {
+        t.colorSpace = THREE.SRGBColorSpace;
+        const c = makeCards(THREE, t);
+        await compile(c.root); // su programa, listo antes de aparecer
+        if (dead) return t.dispose();
+        c.place(floors);
+        cards = c;
+      }).catch(() => {});
       const warmUp = () => {
         const hidden: T.Object3D[] = [];
         scene.traverse((o) => {
@@ -2109,10 +2166,10 @@ export default function Hero() {
       const entSpot = new THREE.Vector3(ent.cx, 1, ent.z);
       const tinyC = new THREE.Vector3();
       let tinyI = 0;
-      const collectSmall = () =>
-        scene.traverse((o) => {
+      const collectSmall = (root: T.Object3D = scene) =>
+        root.traverse((o) => {
           const m = o as T.Mesh;
-          if (!m.isMesh || (m as T.InstancedMesh).isInstancedMesh) return;
+          if (!m.isMesh || (m as T.InstancedMesh).isInstancedMesh || (m as T.SkinnedMesh).isSkinnedMesh) return; // las personas llevan su propio LOD (y su geometría va cuantizada: aquí medirían milímetros)
           if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
           if (m.geometry.boundingSphere!.radius * m.matrixWorld.getMaxScaleOnAxis() < 1.5) small.push(m);
         });
@@ -2126,6 +2183,142 @@ export default function Hero() {
           const tiny = o.layers.mask === 2;
           if (!tiny && px < 0.5) o.layers.set(1);
           else if (tiny && px > 0.75) o.layers.set(0);
+        }
+      };
+      // Carga de una planta bajo demanda: módulo, construcción, fusión, texturas y shaders. El porcentaje sale de lo que va
+      // terminando de verdad. Se monta aparte, en su cota de reposo, y entra en la escena ya preparada: sin tirones.
+      const gap = async () => {
+        await new Promise<void>((r) => setTimeout(r, 0));
+        if (dead || lost) throw CANCEL;
+      };
+      const textures = (root: T.Object3D) => {
+        const set = new Set<T.Texture>();
+        root.traverse((o) => {
+          for (const m of [(o as T.Mesh).material ?? []].flat()) for (const v of Object.values(m)) if (v?.isTexture && !v.isVideoTexture && !v.isRenderTargetTexture) set.add(v);
+        });
+        return [...set];
+      };
+      const buildFloor = async (i: number) => {
+        const say = (f: number) => !dead && setLoad((l) => ({ ...l, [i]: Math.round(f * 100) }));
+        say(0.01);
+        let got = 0;
+        const part = <X,>(p: Promise<X>) => p.then((m) => (say(++got * 0.1), m));
+        const [{ makeInteriorKit }, { default: build }] = await Promise.all([part(import('./scene/interiors/kit')), part(PLAN[i]())]);
+        await gap();
+        const { x, z } = size(i);
+        const stage = new THREE.Group();
+        stage.position.set(x, i * FH, z);
+        const body = new THREE.Group();
+        const det = new THREE.Group();
+        stage.add(body);
+        body.add(det);
+        stage.updateMatrixWorld(true);
+        const own: ((t: number) => void)[] = []; // lo que mueve piezas
+        const screens: ((t: number) => void)[] = []; // lo que solo redibuja pantallas: no hay que muestrearlo al fusionar
+        const n0 = crowd.people.length;
+        const made = build(makeInteriorKit({ THREE, M: kit.M, anim: own, RBox: RoundedBoxGeometry, screen: (w, h, draw, fps) => screen(w, h, draw, fps, screens), people: crowd }, 7 + i), body, det) as LifesimTable | undefined;
+        const mine = crowd.people.slice(n0).map((q) => q.g);
+        mine.forEach((g) => (g.userData.dynamic = true)); // las personas las mueve su módulo
+        say(0.4);
+        await gap();
+        own.forEach((a) => a(0));
+        if (ach.dev) {
+          const { W, D } = size(i);
+          const y = i * FH;
+          const all = [...body.children.filter((o) => o !== det), ...det.children];
+          const inside = new THREE.Box3(new THREE.Vector3(x - W / 2 + 0.12, y + SLAB, z - D / 2 + 0.12), new THREE.Vector3(x + W / 2, y + FH - 0.18, z + D / 2));
+          const list = auditPlacement(THREE, stage, [{ name: `planta ${String(i + 1).padStart(2, '0')}`, objects: all.filter((o) => o.name !== 'cristal'), inside, floor: y + 0.17, solids: all.filter((o) => o.name === 'cristal') }]);
+          ((window as unknown as { lstrAudit?: Issue[] }).lstrAudit ??= []).push(...list);
+          if (list.length) console.table(list);
+        }
+        world.fromScene(stage, new Set<T.Object3D>(made ? [made.hit] : []), origin); // volúmenes de colisión, antes de fusionar
+        await mergeStatic(THREE, (g) => mergeGeometries(g, false), stage, [body, det], own, T0, gap);
+        say(0.6);
+        const tx = textures(body);
+        const img = (t: T.Texture) => (t.image as HTMLImageElement | undefined)?.width;
+        for (let k = 0; k < 60 && !tx.every(img); k++) {
+          await new Promise((r) => setTimeout(r, 50));
+          await gap();
+          say(0.6 + 0.15 * (tx.filter(img).length / tx.length));
+        }
+        for (const [k, t] of tx.entries()) {
+          renderer.initTexture(t);
+          if (k % 4 === 3) {
+            say(0.75 + 0.1 * (k / tx.length));
+            await gap();
+          }
+        }
+        await compile(stage).catch(() => {});
+        await gap();
+        if (made) table = made;
+        det.visible = false;
+        floors[i].add(body);
+        bodies[i] = { body, det, anim: [...own, ...screens] };
+        if (rm) anim.forEach((a) => a(T0)); // sin animación: las personas nuevas toman su pose una vez
+        collectSmall(body);
+        say(1);
+        performance.mark(`lstr:floor-${i}`);
+      };
+      const pending: (Promise<void> | undefined)[] = [];
+      // Pide una planta (0-3). Repetir la petición no repite el trabajo; si falla, la siguiente vuelve a intentarlo.
+      function need(i: number): Promise<void> {
+        if (i < 0 || i >= PLAN.length) return Promise.resolve();
+        return (pending[i] ??= buildFloor(i).catch((e) => {
+          pending[i] = undefined;
+          if (e === CANCEL) return;
+          console.error(e);
+          if (!dead) setLoad((l) => ({ ...l, [i]: -1 }));
+        }));
+      }
+      // Contador visible (?fps): fotogramas, percentil 95, perfil y lo que se dibuja de verdad.
+      const metering = /[?&]fps\b/.test(location.search);
+      if (metering) renderer.info.autoReset = false;
+      const mt: number[] = [];
+      let mAt = 0;
+      const measure = (raw: number) => {
+        mt.push(raw * 1000);
+        const { calls, triangles } = renderer.info.render;
+        renderer.info.reset();
+        if ((mAt += raw) < 0.5 || !meter.current) return;
+        mAt = 0;
+        const d = mt.splice(0).sort((a, b) => a - b);
+        const ms = d.reduce((a, b) => a + b, 0) / d.length;
+        meter.current.textContent = `${Math.round(1000 / ms)} fps · p95 ${d[Math.floor(d.length * 0.95)].toFixed(1)} ms · ${autoQ ? 'auto ' : ''}${quality} ×${SCALES[si]} · ${calls} llamadas · ${(triangles / 1e6).toFixed(2)} M tri · plantas ${bodies.filter(Boolean).length}/4`;
+      };
+      // ¿Se ve algo? Tres fotogramas después del primero se lee una franja del centro: si es un color liso, la GPU no está
+      // dibujando el edificio aunque no dé error, y se reconstruye (o se pasa a la alternativa).
+      let checked = 0;
+      const blank = () => {
+        if (phase !== 'exterior' || tween) return false;
+        const gl = renderer.getContext();
+        const w = renderer.domElement.width >> 1;
+        const px = new Uint8Array(w * 4);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.readPixels(w >> 1, renderer.domElement.height >> 1, w, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        let [lo, hi] = [255, 0];
+        for (let k = 1; k < px.length; k += 4) (lo = Math.min(lo, px[k])), (hi = Math.max(hi, px[k]));
+        renderer.resetState();
+        return hi - lo < 8;
+      };
+      let bad = 0;
+      const broken3d = () => {
+        renderer.setAnimationLoop(null);
+        setReady(false);
+        setOpen(-1);
+        setLoad({});
+        if (++breaks.current > 2) return setFailed(true);
+        boot.reopen('Recuperando la escena 3D');
+        setGen((g) => g + 1);
+      };
+      const loop = () => {
+        try {
+          tickFrame();
+          bad = 0;
+          if (checked < 3 && ++checked === 3 && !lost && blank()) broken3d();
+        } catch (e) {
+          // Un fotograma fallido se salta; si fallan 30 seguidos, la escena no va a volver sola.
+          if (!bad++) console.error(e);
+          if (bad > 30) broken3d();
         }
       };
       const tickFrame = () => {
@@ -2143,6 +2336,7 @@ export default function Hero() {
           lobby.lamp.intensity *= 1 + Math.sin(Math.min(1, (1 - flare) * 4) * Math.PI) * 6 + flare * 1.5;
         }
         tune(raw);
+        if (metering) measure(raw);
 
         // Descentrado por el panel.
         const og = offGoal();
@@ -2214,7 +2408,14 @@ export default function Hero() {
           cuts[i].position.y += (cu - cuts[i].position.y) * kA;
           cuts[i].visible = !(cu && phase === 'interior' && cuts[i].position.y > LIFT * 0.97);
           terraces[i].visible = !inFloor || opened !== i + 1;
-          details[i].visible = i === opened || (fp && i === fpLevel);
+          const b = bodies[i];
+          if (b) {
+            // Dentro de una planta solo se dibuja (y se anima) su interior; de las demás basta la tarjeta lejana.
+            b.body.visible = fp ? fpLevel < 0 || i === fpLevel : phase !== 'interior' || i === opened;
+            b.det.visible = i === opened || (fp && i === fpLevel);
+            if (!rm && b.body.visible && g.visible) b.anim.forEach((a) => a(clock.elapsedTime + T0));
+          }
+          cards?.update(i, !b?.body.visible && !(fp && fpLevel === i), camera.position);
           const any = hovered >= 0 && opened < 0;
           const gm = glassMats[i];
           gm.opacity += ((i === opened ? 0 : any ? (i === hovered ? 0.12 : 0.42) : 0.3) - gm.opacity) * kH;
@@ -2233,15 +2434,19 @@ export default function Hero() {
           performance.mark('lstr:city-done');
           // Briznas 3D del césped (solar y bulevar): se colocan ya con todo el entorno construido.
           lawn = makeLawnBlades(THREE, renderer, scene, [-33.5, -37.5, 25.5, 75.5]);
+          lawn.density(QUALITY[quality].lawn);
           scene.add(lawn.mesh);
+          world.prime();
           if (!frugal) crowd.start();
           atm.bake(syncLights);
           warmUp();
         }
         city.update(clock.elapsedTime + T0, rm ? 0 : dt);
-        table.edge.emissiveIntensity += ((hot ? 2.6 : 0) - table.edge.emissiveIntensity) * kH;
-        table.exposure.value = renderer.toneMappingExposure;
-        table.glass.visible = !presenting; // en presentación, nada entre la cámara y la imagen
+        if (table) {
+          table.edge.emissiveIntensity += ((hot ? 2.6 : 0) - table.edge.emissiveIntensity) * kH;
+          table.exposure.value = renderer.toneMappingExposure;
+          table.glass.visible = !presenting; // en presentación, nada entre la cámara y la imagen
+        }
         // Sombras enfocadas en la planta abierta (o en la de la primera persona): el mismo mapa cubre ~4× menos área.
         {
           const sf = fp ? fpLevel : phase === 'interior' && opened >= 0 && opened < floors.length ? opened : -1;
@@ -2317,6 +2522,8 @@ export default function Hero() {
           });
       };
       performance.mark('lstr:scene-built');
+      // Los mapas escaneados se piden con la escena ya construida: llegan mientras la GPU enlaza los programas.
+      if (!frugal) kit.M.scan(files.texture);
       if (ach.dev)
         (window as unknown as { lstrPerf?: unknown }).lstrPerf = {
           // n fotogramas seguidos, cada uno esperando a la GPU: ms por fotograma (CPU + GPU), draw calls y triángulos.
@@ -2345,7 +2552,7 @@ export default function Hero() {
             const r = (x: number) => +x.toFixed(2);
             return { ms: r(ms.reduce((a, b) => a + b, 0) / n), p50: r(ms[n >> 1]), p95: r(ms[Math.floor(n * 0.95)]), cpuUpd: r(perf.upd / n), render: r(perf.ren / n), calls: Math.round(calls / n), tris: Math.round(tris / n), geo: renderer.info.memory.geometries, tex: renderer.info.memory.textures, progs: renderer.info.programs?.length, dpr: renderer.getPixelRatio(), px: [renderer.domElement.width, renderer.domElement.height], quality };
           },
-          tune,
+          tune, need, bodies, floors, shootCards: () => shootCards(THREE, renderer, bodies.map((b) => b!.body), scene.environment),
           small: () => [small.length, small.filter((o) => o.layers.mask === 2).length],
           q: () => ({ quality, scale: SCALES[si], dpr: renderer.getPixelRatio(), upWait }),
           ao, bloom, composer, setDpr: (d: number) => (renderer.setPixelRatio(d), resize()),
@@ -2356,6 +2563,7 @@ export default function Hero() {
 
       cleanup = () => {
         renderer.setAnimationLoop(null);
+        clearTimeout(giveUp);
         clearTimeout(refit);
         const keep = phase === 'exterior' ? { pos: camera.position, target: controls.target } : saved;
         if (keep && userMoved) sessionStorage.setItem('lstr:cam', JSON.stringify({ p: keep.pos.toArray(), t: keep.target.toArray() }));
@@ -2393,6 +2601,7 @@ export default function Hero() {
         mirror?.dispose();
         vol?.pass.dispose();
         atm.dispose();
+        files.dispose();
         renderer.domElement.removeEventListener('webglcontextlost', onLost);
         renderer.domElement.removeEventListener('webglcontextrestored', onRestored);
         // Libera geometrías, materiales y texturas (incluidas las pantallas de canvas) antes de soltar el contexto.
@@ -2442,11 +2651,11 @@ export default function Hero() {
       await shaders;
       clearInterval(linked);
       boot.set('shaders', 1);
-      if (!dead) renderer.setAnimationLoop(tickFrame);
+      if (!dead && !lost) renderer.setAnimationLoop(loop);
     })().catch((e) => {
       if (e === CANCEL) return;
       console.error(e);
-      if (!dead) setFailed(true); // la alternativa HTML ocupa el sitio del edificio
+      if (!dead && !rendererLost()) setFailed(true); // la alternativa HTML ocupa el sitio del edificio
     });
     return () => {
       dead = true;
@@ -2602,6 +2811,7 @@ export default function Hero() {
           onClick={() => api.current?.open(i)}
           aria-label={`${NUM[i]} · ${fl.name}`}
           onMouseEnter={() => api.current?.hover(i)}
+          onPointerDown={() => api.current?.hover(i)}
           onMouseLeave={() => api.current?.hover(-1)}
           onFocus={() => api.current?.hover(i)}
           onBlur={() => api.current?.hover(-1)}
@@ -2617,6 +2827,7 @@ export default function Hero() {
           <span className={`font-mono text-[11px] font-medium tabular-nums tracking-normal ${hover === i ? 'text-accent' : i === 5 ? 'text-[#7d6338]' : 'text-carbon/55'}`}>{NUM[i]}</span>
           <span aria-hidden className="h-3 w-px bg-current opacity-20 max-sm:hidden" />
           <span className="max-sm:sr-only">{fl.name}</span>
+          {load[i] > 0 && load[i] < 100 && <span aria-hidden className="font-mono text-[11px] tabular-nums">{load[i]} %</span>}
         </button>
       ))}
 
@@ -3113,6 +3324,20 @@ export default function Hero() {
           </button>
         </div>
       )}
+      {z && load[open] !== undefined && load[open] < 100 && (
+        <div role="status" className="pointer-events-none absolute left-1/2 top-[76px] z-20 w-[220px] -translate-x-1/2 rounded-[3px] bg-carbon/85 px-3.5 py-2.5 text-bone backdrop-blur-sm">
+          <p className="flex items-baseline justify-between gap-3 text-[13px] font-medium">
+            <span>{load[open] < 0 ? 'No se ha podido cargar la planta. Vuelve a entrar para reintentarlo.' : `Cargando ${z.name}`}</span>
+            {load[open] >= 0 && <span className="font-mono tabular-nums">{load[open]} %</span>}
+          </p>
+          {load[open] >= 0 && (
+            <div className="mt-2 h-0.5 bg-bone/20">
+              <div className="h-0.5 bg-accent" style={{ width: `${load[open]}%` }} />
+            </div>
+          )}
+        </div>
+      )}
+      <p ref={meter} aria-hidden className="pointer-events-none absolute left-1/2 top-3 z-50 -translate-x-1/2 whitespace-nowrap bg-carbon/85 px-2 font-mono text-[11px] text-bone" />
       {/* Sin WebGL: la misma información en HTML, con acceso a cada proyecto en el portfolio clásico. */}
       {failed && (
         <div className="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-bone p-5">
@@ -3121,7 +3346,19 @@ export default function Hero() {
             <p className="mt-5 text-[length:var(--text-heading)] font-bold leading-none tracking-[-0.03em]">Lester Gutiérrez</p>
             <p className="mt-3 max-w-[44ch] text-[17px] leading-snug">Diseño mundos virtuales, desarrollo videojuegos y exploro nuevas formas de crear con inteligencia artificial.</p>
             <p className="mt-2 font-mono text-[12px] uppercase tracking-[0.08em] text-mute">Madrid, España · Fundador de LSTR LAB</p>
-            <p className="mt-4 text-mute">Este navegador no puede mostrar el edificio en 3D. Cada planta es un proyecto: puedes verlos todos aquí.</p>
+            <p className="mt-4 text-mute">El navegador no puede mostrar ahora el edificio en 3D. Cada planta es un proyecto: puedes verlos todos aquí.</p>
+            <button
+              type="button"
+              className="mt-3 min-h-11 underline underline-offset-4 hover:text-accent-ink"
+              onClick={() => {
+                breaks.current = 0;
+                boot.reopen('Recuperando la escena 3D');
+                setFailed(false);
+                setGen((g) => g + 1);
+              }}
+            >
+              Volver a intentar el 3D
+            </button>
             <ul className="mt-5 grid gap-1.5">
               {[0, 1, 2, 3, 4].map((i) => (
                 <li key={i}>

@@ -29,7 +29,7 @@ export const CORE = { x: -4.05, z: -2.2, w: 1.7, d: 3.6 };
 export const LOBBY = { x0: -5.3, x1: -3.2, z0: -0.4, z1: 2.85, H: FH + 0.19, ex: -3.85 };
 
 type RBox = new (w: number, h: number, d: number, seg: number, r: number) => T.BufferGeometry;
-export type Kit = { THREE: Three; M: Materials; RBox: RBox; anim: ((t: number) => void)[] };
+export type Kit = { THREE: Three; M: Materials; RBox: RBox; anim: ((t: number) => void)[]; merge: (g: T.BufferGeometry[]) => T.BufferGeometry | null };
 
 export const tools = ({ THREE, M, RBox }: Kit) => {
   // Cajas largas en tramos de ≤ 40 m: un triángulo de kilómetros (el suelo urbano mide 2 km) interpola la profundidad
@@ -164,7 +164,7 @@ const BARK: Record<Species, [string, string[]]> = {
   pine: ['#6e4a35', ['#4f3426', '#8a5f44', '#3b271d']],
   shrub: ['#5a4a38', ['#43372a']],
 };
-const vegCache = new WeakMap<object, { leaf: Record<Species, T.MeshStandardMaterial>; bark: Record<Species, T.MeshStandardMaterial>; card: Record<Species, T.BufferGeometry> }>();
+const vegCache = new WeakMap<object, { leaf: Record<Species, T.MeshStandardMaterial>; bark: Record<Species, T.MeshStandardMaterial>; card: Record<Species, T.BufferGeometry>; models: Map<string, T.Mesh[]> }>();
 const canvas = (w: number, h: number) => {
   const cv = document.createElement('canvas');
   cv.width = w;
@@ -310,22 +310,34 @@ const veg = (k: Kit) => {
     g.setAttribute('normal', new THREE.Float32BufferAttribute(nrm, 3));
     card[sp] = g;
   }
-  vegCache.set(k.M, (v = { leaf, bark, card }));
+  vegCache.set(k.M, (v = { leaf, bark, card, models: new Map() }));
   foliage(k); // engancha el reloj del viento
   return v;
 };
 
 // Árbol de una especie. s escala el modelo: plátano ~4 u (7 m) a s = 1, pino ~4,2 u, olivo ~1,5 u.
 // lite: menos ramas y racimos, para arbolado lejano.
+// Cada especie tiene unos pocos modelos (tronco, ramas y copa ya fundidos) y cada árbol es una copia instanciada de uno,
+// con giro, porte y tono propios: antes se construían hoja a hoja, árbol a árbol, y era un tercio de la carga.
+const MODELS = 3;
 export function tree(k: Kit, x: number, z: number, s: number, p: T.Object3D, y = 0, lite = false, sp: Species = 'olive') {
-  const { THREE } = k;
-  const V = veg(k);
-  const g = new THREE.Group();
+  const { models } = veg(k);
+  const key = [sp, lite, Math.floor(rnd() * MODELS)].join('|');
+  let parts = models.get(key);
+  if (!parts) models.set(key, (parts = treeModel(k, lite, sp)));
+  const g = new k.THREE.Group();
   g.name = 'árbol';
   g.position.set(x, y, z);
   g.rotation.y = rnd() * 6.28;
-  g.scale.setScalar(s);
+  g.scale.set(s * (0.94 + rnd() * 0.12), s * (0.94 + rnd() * 0.12), s * (0.94 + rnd() * 0.12));
+  for (const m of parts) g.add(m.clone());
   p.add(g);
+  return g;
+}
+function treeModel(k: Kit, lite: boolean, sp: Species): T.Mesh[] {
+  const { THREE } = k;
+  const V = veg(k);
+  const g = new THREE.Group();
   const up = new THREE.Vector3(UP.x, UP.y, UP.z);
   // Tramo de tronco o rama: cilindro con la sección deformada (nudos, irregularidad) y la corteza de la especie.
   const limb = (a: T.Vector3, b: T.Vector3, r0: number, r1: number) => {
@@ -420,7 +432,18 @@ export function tree(k: Kit, x: number, z: number, s: number, p: T.Object3D, y =
     for (let i = 0; i < 5; i++) leaves(V3((rnd() - 0.5) * 0.3, 0.18 + rnd() * 0.1, (rnd() - 0.5) * 0.3), 0.32 + rnd() * 0.1);
   }
   shape();
-  return g;
+  // Tronco (toca el suelo), ramas y copa por separado: así cada uno conserva su volumen de colisión.
+  const sets: T.Mesh[][] = [[], [], []];
+  for (const o of g.children as T.Mesh[]) {
+    o.updateMatrix();
+    sets[o.material === V.leaf[sp] ? 2 : o.position.y < 0.9 || sp === 'pine' && Math.hypot(o.position.x, o.position.z) < 0.3 ? 0 : 1].push(o);
+  }
+  return sets.filter((a) => a.length).map((a) => {
+    const m = new THREE.Mesh(k.merge(a.map((o) => o.geometry.clone().applyMatrix4(o.matrix)))!, a[0].material);
+    m.castShadow = m.receiveShadow = true;
+    m.userData.many = true; // siempre instanciado (mergeStatic)
+    return m;
+  });
 }
 
 // Mata de arbusto con tarjetas de hojas pequeñas (jardineras de la plaza y de la calle).
@@ -707,6 +730,16 @@ export function buildFloorShell(k: Kit, g: T.Group, f: number, n: number) {
 
   // Forjados de hormigón: suelo y techo. El techo vuela sobre la fachada y hace de terraza a la planta de arriba.
   blk(W + 0.1, SLAB, D + 0.1, M.concrete(W, D), 0, 0, 0, g);
+  // Solado de cada planta: se ve a través del cristal y da el tono de la luz de noche, así que va con el edificio y no con
+  // el interior que se carga al entrar. Roble, moqueta y microcemento satinado; el laboratorio deja el forjado visto.
+  if (f < 3) {
+    let m: T.Material = f ? M.ground(f === 1 ? 'carpet' : 'stone', W - 0.2, D - 0.2) : M.oak(W - 0.2, D - 0.2, true);
+    if (f === 2) (m = m.clone()), Object.assign(m, { color: new THREE.Color('#d3d1cb'), roughness: 0.6 });
+    const o = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.03, D - 0.2), m);
+    o.position.y = 0.155;
+    o.receiveShadow = true;
+    g.add(o);
+  }
   blk(W + ovR, RT, D + ov, M.concrete(W + ovR, D + ov), ovR / 2, FH - RT, ov / 2, cut);
   blk(W + ovR + 0.01, 0.035, 0.035, M.graphite, ovR / 2, FH - RT - 0.035, D / 2 + ov - 0.02, cut); // goterón
   blk(0.035, 0.035, D + ov, M.graphite, W / 2 + ovR - 0.02, FH - RT - 0.035, ov / 2, cut);
@@ -746,6 +779,13 @@ export function buildFloorShell(k: Kit, g: T.Group, f: number, n: number) {
     const mon = new THREE.PointLight('#c4d8ff', 0.3, 2.6, 2);
     mon.position.set(0.3, 1.5, -0.6);
     g.add(mon);
+  }
+  if (f === 1) {
+    // Acento rojo solo en la pared de los puestos: el resto de la sala lo ilumina la luz neutra del techo. Va con la
+    // envolvente, no con el mobiliario: si el número de luces cambiara al cargar la planta se recompilaría todo.
+    const red = new THREE.PointLight('#ff2238', 0.45, 1.7, 2);
+    red.position.set(1.0, 0.5, -1.8);
+    g.add(red);
   }
 
   // Muro cortina: cristal ahumado, montantes, travesaños y perfiles de aluminio anodizado oscuro.
