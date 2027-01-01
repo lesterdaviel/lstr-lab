@@ -44,7 +44,7 @@ export default function BusinessCard() {
   useEffect(() => {
     const open = () => {
       setUrl(publicUrl());
-      setInBuilding(location.pathname === '/');
+      setInBuilding(location.pathname === (process.env.NEXT_PUBLIC_BASE ?? '') + '/');
       setRot(0);
       setMsg('');
       dlg.current?.showModal();

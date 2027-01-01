@@ -20,7 +20,7 @@ export const CONTACT = {
 // URL pública del portfolio: solo cuando el sitio está publicado (nunca localhost), para el QR y la vCard.
 export const publicUrl = () => {
   if (typeof location === 'undefined') return '';
-  return /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(location.hostname) ? '' : `${location.origin}/`;
+  return /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(location.hostname) ? '' : `${location.origin}${process.env.NEXT_PUBLIC_BASE ?? ''}/`;
 };
 
 const esc = (s: string) => s.replace(/([\\,;])/g, '\\$1');
