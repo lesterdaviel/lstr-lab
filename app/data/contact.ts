@@ -6,7 +6,7 @@ export const CONTACT = {
   name: 'Lester Gutiérrez',
   given: 'Lester',
   family: 'Gutiérrez',
-  role: 'Diseñador de sistemas y desarrollador',
+  role: 'Creative technologist — moda, retail e interactivo', // titular único (web, CV, tarjeta y edificio)
   org: 'LSTR LAB',
   city: 'Madrid',
   country: 'Spain',
@@ -14,7 +14,7 @@ export const CONTACT = {
   github: 'https://github.com/lesterdaviel',
   itch: DOTA_STATS.url,
   linkedin: '', // sin perfil público confirmado
-  cv: '/cv/lester-gutierrez-cv.pdf',
+  cv: 'https://lesterdaviel.github.io/lstr-lab-portfolio/cv/lester-gutierrez-cv.pdf', // el del portfolio: una sola copia que actualizar
 };
 
 // URL pública del portfolio: solo cuando el sitio está publicado (nunca localhost), para el QR y la vCard.

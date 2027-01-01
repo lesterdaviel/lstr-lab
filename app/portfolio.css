@@ -110,3 +110,9 @@
 *,*::after,*::before{transition-duration:0s!important;animation:none!important;scroll-behavior:auto!important}
 .tilt,.tilt:hover{transform:none!important}
 }
+/* Sin WebGL 2 el edificio no puede abrirse: el enlace solo devolvería aquí. */
+body:has(.no3d) .to3d{display:none}
+/* «Volver al portfolio»: enlace de texto junto a los botones, sin competir con ellos. */
+.quick a.back{border-color:transparent;font-weight:500;text-decoration:underline;text-underline-offset:.25em;padding-inline:.5rem}
+@media(max-width:1140px){.overview .quick a.back{grid-column:span 2;min-height:36px}}
+@media(max-height:520px){.overview .quick a.back{padding-inline:.4rem}}

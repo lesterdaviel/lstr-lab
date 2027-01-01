@@ -80,7 +80,7 @@ function Entries({ title, items }: { title: string; items: Entry[] }) {
   );
 }
 
-export const metadata: Metadata = { title: 'Portfolio · Lester Gutiérrez — LSTR LAB' };
+export const metadata: Metadata = { title: `Portfolio · ${CONTACT.name} · ${CONTACT.role}` };
 
 export default function Portfolio() {
   return (
@@ -89,7 +89,7 @@ export default function Portfolio() {
       <nav aria-label="Cambiar de modo">
       <a
         href="/?modo=3d"
-        className="fixed left-3 top-3 z-40 inline-flex min-h-11 items-center rounded-[3px] bg-carbon px-4 text-[14px] font-medium text-bone shadow-[0_8px_24px_-12px_#000a] transition-colors duration-200 hover:bg-accent hover:text-carbon"
+        className="to3d absolute left-3 top-3 z-40 inline-flex min-h-11 items-center rounded-[3px] bg-carbon px-4 text-[14px] font-medium text-bone shadow-[0_8px_24px_-12px_#000a] transition-colors duration-200 hover:bg-accent hover:text-carbon"
       >
         Ver edificio 3D
       </a>

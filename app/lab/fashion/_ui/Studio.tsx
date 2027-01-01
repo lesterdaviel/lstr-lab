@@ -6,17 +6,31 @@ import { DATA_BYTES, DATA_URL } from '../_model/manifest';
 import { ALL, MONTHS, MSTART, decode, dayOf, iso, type DB, type Filter } from '../_model/kpi';
 
 let pending: Promise<DB> | null = null;
-const loadDB = () =>
-  (pending ??= fetch(DATA_URL)
-    .then((r) => {
+let report: (pct: number) => void = () => {};
+// Progreso real: bytes recibidos frente al tamaño del archivo (DATA_BYTES, sin comprimir, igual que lo que entrega el stream).
+const loadDB = (onPct: (pct: number) => void) => {
+  report = onPct;
+  return (pending ??= fetch(DATA_URL)
+    .then(async (r) => {
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return r.json();
+      const reader = r.body?.getReader();
+      if (!reader) return r.json();
+      const parts: Uint8Array[] = [];
+      for (let got = 0; ; ) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        parts.push(value);
+        got += value.length;
+        report(Math.min(99, Math.floor((got * 100) / DATA_BYTES)));
+      }
+      return JSON.parse(await new Blob(parts as BlobPart[]).text());
     })
     .then(decode)
     .catch((e) => {
       pending = null;
       throw e;
     }));
+};
 
 export type ModProps = { db: DB; f: Filter; setF: (f: Filter) => void };
 const Loading = () => <p className="py-16 font-mono text-[12px] text-mute">Calculando…</p>;
@@ -122,9 +136,10 @@ export default function Studio() {
   const [err, setErr] = useState<string | null>(null);
   const [tab, setTab] = useState<string>('dashboard');
   const [f, setF] = useState<Filter | null>(null);
+  const [pct, setPct] = useState(0);
   const load = () => {
     setErr(null);
-    loadDB().then((d) => {
+    loadDB(setPct).then((d) => {
       setDb(d);
       setF((x) => x ?? { ...ALL(d), from: 366 }); // por defecto, año 2025 frente a 2024
     }, (e) => setErr(String(e.message ?? e)));
@@ -156,7 +171,7 @@ export default function Studio() {
             <button type="button" className="btn btn-ghost mt-4" onClick={load}>Reintentar</button>
           </div>
         ) : !db || !f ? (
-          <p className="py-16 font-mono text-[12px] text-mute">Cargando dataset sintético ({Math.round(DATA_BYTES / 1024)} KB sin comprimir)…</p>
+          <p className="py-16 font-mono text-[12px] text-mute">Cargando dataset sintético: <span className="tabular-nums">{pct} %</span> de {Math.round(DATA_BYTES / 1024)} KB</p>
         ) : (
           <>
             {T.filters !== 'none' && <Filters db={db} f={f} setF={setF} mode={T.filters} />}

@@ -1,11 +1,12 @@
 import { CvLink } from './achievements/Achievements';
+import { CONTACT } from '../data/contact';
 import { projects } from '../data/projects';
 
 // Identidad profesional: un solo texto para el edificio, la cabecera del portfolio y el pie de contacto.
 export function Identity() {
   return (
     <div className="identity">
-      <p className="id-role">Diseñador de sistemas y desarrollador de juegos de simulación y agentes de IA.</p>
+      <p className="id-role">{CONTACT.role}</p>
       <div className="id-open">
         <p className="id-seek">Busco empleo, proyectos freelance y colaboraciones.</p>
         <p className="id-meta">
@@ -16,12 +17,15 @@ export function Identity() {
     </div>
   );
 }
+// Ficha de este proyecto (Virtual HQ) en el portfolio principal.
+const PORTFOLIO = 'https://lesterdaviel.github.io/lstr-lab-portfolio/es/work/virtual-hq/';
 export function QuickLinks({ scene = false }: { scene?: boolean }) {
   const base = scene ? '/portfolio/' : '';
   return <nav className="quick" aria-label="Accesos principales">
     <a href={base+'#proyectos'}>Ver proyectos</a>
     <CvLink />
     <a href={base+'#contacto'}>Contacto</a>
+    <a className="back" href={PORTFOLIO}>Volver al portfolio</a>
   </nav>;
 }
 

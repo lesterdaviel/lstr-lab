@@ -2614,7 +2614,7 @@ export default function Hero() {
             <span className={`absolute -top-[2px] size-[5px] ${hover === i ? 'bg-accent' : 'bg-bone ring-1 ring-carbon/40'} ${i === 4 ? '-right-[2px]' : '-left-[2px]'}`} />
           </span>
           <span aria-hidden className={`size-[5px] shrink-0 transition-colors duration-200 ${hover === i ? 'bg-accent' : i === 5 ? 'bg-bronze' : 'bg-carbon/25'}`} />
-          <span className={`font-mono text-[11px] font-medium tabular-nums tracking-normal ${hover === i ? 'text-accent' : i === 5 ? 'text-[#7d6338]' : 'text-carbon/55'}`}>{NUM[i]}</span>
+          <span className={`font-mono text-[11px] font-medium tabular-nums tracking-normal ${hover === i ? 'text-accent' : i === 5 ? 'text-[#7d6338]' : 'text-carbon/70'}`}>{NUM[i]}</span>
           <span aria-hidden className="h-3 w-px bg-current opacity-20 max-sm:hidden" />
           <span className="max-sm:sr-only">{fl.name}</span>
         </button>
@@ -2622,7 +2622,7 @@ export default function Hero() {
 
       <p className="sr-only">{`${positioning}. ${PROFILE.headline} ${PROFILE.place} · Fundador de LSTR LAB. Cada planta de este edificio es un proyecto.`}</p>
       {/* Interfaz mínima: marca arriba a la izquierda y el portfolio clásico arriba a la derecha. */}
-      <div aria-hidden={present} className={`pointer-events-none absolute left-3 top-3 z-10 flex min-h-11 flex-col items-start justify-center rounded-[3px] bg-bone/85 px-3.5 py-1.5 backdrop-blur-sm transition-opacity duration-300 ${present ? 'opacity-0' : ''}`}>
+      <div aria-hidden={present || failed} className={`pointer-events-none absolute left-3 top-3 z-10 flex min-h-11 flex-col items-start justify-center rounded-[3px] bg-bone/85 px-3.5 py-1.5 backdrop-blur-sm transition-opacity duration-300 ${present || failed ? 'opacity-0' : ''}`}>
         <Logo className="h-[13px] w-auto text-carbon" />
         {/* Información profesional esencial desde el primer pintado, sin esperar a la escena 3D. */}
         {!fpOn && (
@@ -2633,7 +2633,7 @@ export default function Hero() {
         )}
         {fpOn &&<span className="mt-1 font-mono text-[11.5px] font-medium uppercase tracking-[0.05em] text-carbon/80">{fpLvl}</span>}
       </div>
-      <div className="absolute right-3 top-3 z-40 flex gap-2">
+      <div className={`absolute right-3 top-3 z-40 flex gap-2 ${failed ? 'hidden' : ''}`}>
       {fpOn && (
         <button type="button" onClick={() => api.current?.fp(false)} className="inline-flex min-h-11 items-center whitespace-nowrap rounded-[3px] bg-bone/90 px-4 text-[14px] font-medium text-carbon shadow-[0_8px_24px_-12px_#000a] backdrop-blur-sm transition-colors duration-200 hover:bg-accent">
           <span className="max-sm:hidden">Salir de exploración</span>
@@ -3115,10 +3115,11 @@ export default function Hero() {
       )}
       {/* Sin WebGL: la misma información en HTML, con acceso a cada proyecto en el portfolio clásico. */}
       {failed && (
-        <div className="absolute inset-0 z-20 grid place-items-center overflow-y-auto bg-bone p-5">
+        <div className="absolute inset-0 z-20 grid overflow-y-auto bg-bone p-5 [place-items:safe_center]">
           <div className="max-w-[440px]">
             <Logo className="h-4 w-auto" />
-            <p className="mt-5 text-[length:var(--text-heading)] font-bold leading-none tracking-[-0.03em]">Lester Gutiérrez</p>
+            <p className="mt-5 text-[length:var(--text-heading)] font-bold leading-none tracking-[-0.03em]">{PROFILE.name}</p>
+            <p className="mt-2 font-medium">{PROFILE.role}</p>
             <p className="mt-3 max-w-[44ch] text-[17px] leading-snug">Diseño mundos virtuales, desarrollo videojuegos y exploro nuevas formas de crear con inteligencia artificial.</p>
             <p className="mt-2 font-mono text-[12px] uppercase tracking-[0.08em] text-mute">Madrid, España · Fundador de LSTR LAB</p>
             <p className="mt-4 text-mute">Este navegador no puede mostrar el edificio en 3D. Cada planta es un proyecto: puedes verlos todos aquí.</p>

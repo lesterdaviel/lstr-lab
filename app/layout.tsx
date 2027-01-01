@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import { Silkscreen } from 'next/font/google';
 import Reveals from './ui/Reveals';
 import Telemetry from './ui/Telemetry';
+import { CONTACT } from './data/contact';
 import './globals.css';
 
 // Tipografías de la identidad LSTR LAB, servidas en local (WOFF2, licencia SIL OFL en app/fonts).
@@ -29,15 +30,15 @@ const plex = localFont({
 const pixel = Silkscreen({ subsets: ['latin'], weight: ['400', '700'], variable: '--font-silkscreen' });
 
 const description =
-  'Lester Gutiérrez: diseño mundos virtuales, desarrollo videojuegos y exploro nuevas formas de crear con inteligencia artificial. Madrid, España · Fundador de LSTR LAB. Juegos jugables en el navegador: LIFE//SIM y Dota 2 Career Sim.';
+  `${CONTACT.name}, ${CONTACT.role}. Diseño mundos virtuales, desarrollo videojuegos y exploro nuevas formas de crear con inteligencia artificial. Madrid, España · Fundador de LSTR LAB. Juegos jugables en el navegador: LIFE//SIM y Dota 2 Career Sim.`;
 const site = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(site ? `https://${site}` : 'http://localhost:4321'),
-  title: 'Lester Gutiérrez · LSTR LAB — juegos de simulación y agentes de IA',
+  title: `${CONTACT.name} · ${CONTACT.role}`,
   applicationName: 'LSTR LAB',
   description,
-  openGraph: { title: 'LSTR LAB — Lester Gutiérrez', siteName: 'LSTR LAB', description, images: ['/img/plaza-noche.png'], type: 'website' },
+  openGraph: { title: `${CONTACT.name} · ${CONTACT.role}`, siteName: 'LSTR LAB', description, images: ['/img/plaza-noche.png'], type: 'website' },
   twitter: { card: 'summary_large_image' },
 };
 
