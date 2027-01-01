@@ -79,8 +79,9 @@ html[data-panel='wide'] .ach-top, html[data-panel='wide'] .ach-dock { right: cal
 /* Modo interactivo (/): la escena ocupa la ventana y la página no se desplaza. El trofeo va abajo a la derecha;
    con el panel inferior abierto en móvil, arriba, bajo el botón del portfolio clásico. */
 html.stage, html.stage body { height: 100%; overflow: hidden; overscroll-behavior: none; }
-html.stage .ach-top { top: auto; bottom: 12px; min-height: 44px; }
-html.stage .ach-dock { bottom: 68px; }
+/* Desde el primer pintado (antes de que llegue el edificio y añada .stage): arriba taparía «Contacto» de la cabecera. */
+html:is(.stage, :has(.building-view)) .ach-top { top: auto; bottom: 12px; min-height: 44px; }
+html:is(.stage, :has(.building-view)) .ach-dock { bottom: 68px; }
 html.stage[data-panel='sheet'] .ach-top { top: 64px; bottom: auto; }
 html.stage[data-panel='sheet'] .ach-dock { top: 116px; bottom: auto; }
 html[data-panel='sheet'] .ach-dock { bottom: auto; top: 60px; }

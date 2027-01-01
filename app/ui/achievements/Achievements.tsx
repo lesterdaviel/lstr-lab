@@ -4,6 +4,7 @@ import { ACHIEVEMENTS, RARITY, RARITY_ORDER, byId, type Achievement, type Rarity
 import { ach, sanitize } from './store';
 import { chime } from './sound';
 import { track } from '../../lib/analytics';
+import { CONTACT } from '../../data/contact';
 import { ICONS, Medal } from './Medal';
 import { Logo } from '../brand/Logo';
 
@@ -70,7 +71,7 @@ export default function Achievements() {
         </svg>
         <span className="tabular-nums">
           {count}
-          <span className="text-white/45">/{TOTAL}</span>
+          <span className="text-white/75">/{TOTAL}</span>
         </span>
       </button>
 
@@ -375,20 +376,21 @@ function Cinematic({ kind, close }: { kind: 'origin' | 'chosen'; close: () => vo
 }
 
 // CV: el logro solo cuenta si el archivo existe de verdad y la descarga arranca.
-export const CV_URL = '/cv/lester-gutierrez-cv.pdf';
-const cvOk = () => fetch(CV_URL, { method: 'HEAD' }).then((r) => r.ok, () => false);
+export const CV_URL = CONTACT.cv;
 export function downloadCv() {
-  void cvOk().then((ok) => {
-    if (!ok) return;
-    const a = Object.assign(document.createElement('a'), { href: CV_URL, download: 'Lester-Gutierrez-CV.pdf' });
+  // Está en otro dominio, donde `download` no vale: se baja y se guarda desde aquí. Si no llega, se abre el enlace.
+  void fetch(CV_URL).then((r) => (r.ok ? r.blob() : null), () => null).then((file) => {
+    if (!file) return location.assign(CV_URL);
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(file), download: 'Lester-Gutierrez-CV.pdf' });
     a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
     ach.flag('cv');
     track('cv_download', { via: 'button' });
   });
 }
 export function CvLink({ className = '' }: { className?: string }) {
   return (
-    <a href={CV_URL} download="Lester-Gutierrez-CV.pdf" onClick={() => void cvOk().then((ok) => ok && ach.flag('cv'))} className={className}>
+    <a href={CV_URL} onClick={(e) => { e.preventDefault(); downloadCv(); }} className={className}>
       Descargar CV
     </a>
   );
