@@ -20,3 +20,6 @@ Materiales (public/tex/**)
   Poly Haven, CC0 1.0 (dominio público): brushed_concrete, laminate_floor_02, leafy_grass, asphalt_02, gravel_floor_02,
   granite_tile_03, concrete_pavement_02, brick_wall_09. https://polyhaven.com
   Preparados con scripts/textures.mjs.
+
+Moqueta, tejido, panel acústico y corteza (public/tex/512/{carpet,fabric,panel,bark}-*.ktx2)
+  Elaboración propia con scripts/horneado.py (Blender, Cycles).
