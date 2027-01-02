@@ -72,10 +72,13 @@ export default function Home() {
     const change = () => motion.matches && !manual && go('/portfolio/');
     addEventListener('hashchange', section);
     motion.addEventListener('change', change);
+    // Las descargas salen antes de crear el contexto: crearlo bloquea el hilo (hasta ~1 s con la GPU fría) y las retrasaba.
+    loadEngine().catch(() => {}); // si falla, lo gestiona el edificio al pedirlo
+    const hero = import('./ui/Hero');
+    hero.catch(() => {});
     const enter = () => {
       document.fonts.ready.then(() => boot.set('fonts', 1));
-      loadEngine().catch(() => {}); // si falla, lo gestiona el edificio al pedirlo
-      import('./ui/Hero').then((m) => active && setBuilding(() => m.default)).catch(() => active && go('/portfolio/'));
+      hero.then((m) => active && setBuilding(() => m.default)).catch(() => active && go('/portfolio/'));
     };
     start();
     return () => {

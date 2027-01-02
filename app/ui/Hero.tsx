@@ -750,6 +750,7 @@ export default function Hero() {
       // Interior de cada planta ya cargada (mobiliario, personas y pantallas) y su capa de detalle fino. Los crea need().
       type Floor = { body: T.Group; det: T.Group; anim: ((t: number) => void)[] };
       const bodies: (Floor | undefined)[] = [];
+      let shown = -1; // última planta abierta
       let table: LifesimTable | undefined;
       const nLobby = scene.children.length; // recepción: lo que añaden buildLobby y buildReception
       const lobby = buildLobby(kit, scene, crowd);
@@ -985,7 +986,9 @@ export default function Hero() {
       try {
         prev = JSON.parse(sessionStorage.getItem('lstr:cam') ?? 'null');
       } catch {}
-      if (prev?.p?.length === 3 && prev.t?.length === 3) {
+      // Solo si es un encuadre posible: fuera el objetivo no se desplaza, así que uno lejano (o con huecos) dejaría solo cielo.
+      const sane = (a: unknown) => Array.isArray(a) && a.length === 3 && a.every(Number.isFinite);
+      if (prev && sane(prev.p) && sane(prev.t) && start.target.distanceTo(new THREE.Vector3(...prev.t)) < 4) {
         camera.position.fromArray(prev.p);
         controls.target.fromArray(prev.t);
         userMoved = true;
@@ -2289,7 +2292,7 @@ export default function Hero() {
       // dibujando el edificio aunque no dé error, y se reconstruye (o se pasa a la alternativa).
       let checked = 0;
       const blank = () => {
-        if (phase !== 'exterior' || tween) return false;
+        if (phase !== 'exterior' || tween || renderer.domElement.height < 2) return false; // sin tamaño no hay nada que juzgar
         const gl = renderer.getContext();
         const w = renderer.domElement.width >> 1;
         const px = new Uint8Array(w * 4);
@@ -2303,6 +2306,8 @@ export default function Hero() {
       let bad = 0;
       const broken3d = () => {
         renderer.setAnimationLoop(null);
+        userMoved = false; // el siguiente intento parte de la vista general, no del encuadre que pudo fallar
+        sessionStorage.removeItem('lstr:cam');
         setReady(false);
         setOpen(-1);
         setLoad({});
@@ -2400,6 +2405,7 @@ export default function Hero() {
         lobby.glass.opacity += ((opened === 4 ? 0.05 : 0.3) - lobby.glass.opacity) * kH;
         rec.medals.visible = opened === 4 || fp;
         top.skyline.visible = false; // la ciudad real sustituye al skyline estilizado
+        if (opened >= 0) shown = opened;
         floors.forEach((g, i) => {
           const up = opened >= 0 && i > opened ? LIFT : 0;
           g.position.y += (i * FH + up - g.position.y) * kA;
@@ -2410,8 +2416,9 @@ export default function Hero() {
           terraces[i].visible = !inFloor || opened !== i + 1;
           const b = bodies[i];
           if (b) {
-            // Dentro de una planta solo se dibuja (y se anima) su interior; de las demás basta la tarjeta lejana.
-            b.body.visible = fp ? fpLevel < 0 || i === fpLevel : phase !== 'interior' || i === opened;
+            // Solo se dibuja (y se anima) el interior de la planta abierta, también mientras se sale de ella; de las demás
+            // basta la tarjeta lejana. Desde fuera, los cuatro interiores sumaban ~350 llamadas de dibujo.
+            b.body.visible = fp ? fpLevel < 0 || i === fpLevel : i === opened || (phase === 'leaving' && i === shown);
             b.det.visible = i === opened || (fp && i === fpLevel);
             if (!rm && b.body.visible && g.visible) b.anim.forEach((a) => a(clock.elapsedTime + T0));
           }
