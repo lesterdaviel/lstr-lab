@@ -42,14 +42,14 @@ const MOODS = {
   // bruma y el horizonte apenas cálido. Interiores tenues y farolas apagadas.
   morning: {
     zenith: '#5b93d0', horizon: '#ece4d6', ground: '#9a9689', sun: '#ffe6c8', glowCol: '#ffe2bf', sunI: 4.3, dir: [-0.85, 0.5, 0.7], disc: 9, glow: 0.45,
-    hemiSky: '#dbe6f2', hemiGround: '#9a917d', hemiI: 0.42, envI: 0.95, exposure: 1.02, interior: 1.1, lamps: 0, sign: 0, win: 0.04, bloom: 0.2, bloomT: 2.4, soft: 2.8, vol: 0.0034,
+    hemiSky: '#dbe6f2', hemiGround: '#9a917d', hemiI: 0.42, envI: 0.95, exposure: 1.02, interior: 1.6, lamps: 0, sign: 0, win: 0.04, bloom: 0.2, bloomT: 2.4, soft: 2.8, vol: 0.0034,
     cloudLit: '#fffaf2', cloudShade: '#b4bfce', cloud: 0.4, stars: 0, fogD: 0.0048, mtn: '#94a6bf',
     lift: [0, 0.002, 0.006], gain: [1.01, 1, 0.985], sat: 0.94, contrast: 1.05,
   },
   // Día: sol alto y neutro, hormigón gris limpio, cielo azul natural y sombras algo frías con detalle.
   day: {
     zenith: '#4c8bd0', horizon: '#dbe6ec', ground: '#a09d92', sun: '#fff3e4', glowCol: '#fff3dc', sunI: 4.3, dir: [0.62, 0.95, 0.72], disc: 8, glow: 0.25,
-    hemiSky: '#dfe9f3', hemiGround: '#a39c88', hemiI: 0.4, envI: 1, exposure: 1, interior: 1.2, lamps: 0.1, sign: 0, win: 0, bloom: 0.16, bloomT: 2.4, soft: 2, vol: 0.001,
+    hemiSky: '#dfe9f3', hemiGround: '#a39c88', hemiI: 0.4, envI: 1, exposure: 1, interior: 1.9, lamps: 0.1, sign: 0, win: 0, bloom: 0.16, bloomT: 2.4, soft: 2, vol: 0.001,
     cloudLit: '#ffffff', cloudShade: '#b3bdca', cloud: 0.46, stars: 0, fogD: 0.0042, mtn: '#90a3bb',
     lift: [0, 0.001, 0.004], gain: [1, 1, 1], sat: 0.93, contrast: 1.06,
   },
@@ -237,6 +237,8 @@ void main(){
   const WHITE = new THREE.Color(1, 1, 1);
   const probes: Partial<Record<Mood, T.Texture>> = {};
   let mood: Mood = 'sunset';
+  let eye = 0; // adaptación del ojo: 0 en la calle o en el diorama, 1 a pie en un interior
+  let eyeTo = 0;
 
   const apply = () => {
     setDome(sky, cur);
@@ -247,12 +249,16 @@ void main(){
     sun.intensity = cur.sunI;
     sun.position.copy(sun.target.position).addScaledVector(cur.dir, 35);
     sun.shadow.radius = cur.soft;
-    scene.environmentIntensity = cur.envI;
-    renderer.toneMappingExposure = cur.exposure;
+    // De día y a pie, bajo techo: entra menos cielo (teñía de azul los negros), pesan más las luminarias y, como dentro hay
+    // mucha menos luz que en la calle, el ojo se abre al cruzar el umbral.
+    const roofed = eye * (1 - Math.max(0, Math.min(1, (cur.exposure - 1.1) / 0.65)));
+    scene.environmentIntensity = cur.envI * (1 - 0.5 * roofed);
+    hemi.intensity = cur.hemiI * (1 - 0.5 * roofed);
+    renderer.toneMappingExposure = cur.exposure * (1 + 0.55 * roofed);
     fog.color.copy(cur.horizon);
     fog.density = cur.fogD;
     hooks.forEach((h) => h(cur));
-    lights.forEach(([l, i]) => (l.intensity = i * cur.interior));
+    lights.forEach(([l, i]) => (l.intensity = i * cur.interior * ((l as T.Light as T.SpotLight).isSpotLight ? 1 + 0.6 * roofed : 1)));
     emissive.forEach(([m, i]) => (m.emissiveIntensity = i * cur.interior));
     // Las luminarias se ven encendidas, pero no suben con la exposición nocturna: solo quemaban su propio canto.
     M.warm.emissiveIntensity = 1.9 * (Math.min(cur.interior, 1.7) + Math.max(0, cur.interior - 1.7) * 0.2);
@@ -334,8 +340,10 @@ void main(){
       cur.gain.copy(tgt.gain);
       apply();
     },
+    indoors: (on: boolean) => (eyeTo = on ? 1 : 0),
     update(dt: number) {
       const k = 1 - Math.exp(-dt * 2.5);
+      eye += (eyeTo - eye) * k;
       COLORS.forEach((c) => cur[c].lerp(tgt[c], k));
       NUMS.forEach((n) => (cur[n] += (tgt[n] - cur[n]) * k));
       // Al llegar, el sol queda exactamente fijo: la cámara de sombras deja de moverse (sin deriva sub-texel).

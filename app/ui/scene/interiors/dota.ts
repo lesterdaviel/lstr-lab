@@ -179,7 +179,7 @@ export default function build(k: InteriorKit, g: T.Object3D, det: T.Object3D) {
   add(bx(3.7, 0.02, 0.02), redLed, g, 1.0, CEIL - 0.04, -2.065);
   add(bx(3.7, 0.015, 0.015), redLed, g, 1.0, F + 0.02, -2.07);
   for (let i = 0; i < 12; i++)
-    for (let r = 0; r < 3; r++) add(rb(0.28, 0.28, 0.035, 0.012), (i + r) % 3 ? M.graphite : crimsonFab, g, -0.65 + i * 0.3, 0.98 + r * 0.31, -2.06);
+    for (let r = 0; r < 3; r++) add(rb(0.28, 0.28, 0.035, 0.012), M.cloth((i + r) % 3 ? '#3a3d44' : '#8f1f31', 'panel'), g, -0.65 + i * 0.3, 0.98 + r * 0.31, -2.06);
   const players: Person[] = [];
   for (let i = 0; i < 5; i++) {
     const x = -0.44 + i * 0.72;
@@ -193,8 +193,14 @@ export default function build(k: InteriorKit, g: T.Object3D, det: T.Object3D) {
     deskHands(q, [x - 0.04, -1.5], [x + 0.17, -1.49], F + H, [x, F + H + 0.14, -1.74]);
     players.push(q);
   }
+  // Foco de la sala: la partida del simulador en una pantalla colgada frente al ascensor, por encima de las cabezas.
+  const big = grp(g, W / 2 - 0.16, 1.5, -0.42, -Math.PI / 2);
+  add(rb(1.34, 0.77, 0.05, 0.012), P.bezel, big, 0, 0, 0);
+  flat(1.28, 0.72, game.mat, big, 0, 0, 0.0265);
+  for (const s of [-1, 1]) add(cy(0.008, 0.008, CEIL - 1.885, 8), P.black, big, s * 0.45, (CEIL - 1.5 + 0.385) / 2, 0);
   // Vitrina de trofeos genéricos.
-  const tv = grp(g, -0.99, F, -0.3, Math.PI / 2); // la trasera, a 2 cm de la mampara de vidrio
+  // Junto al ventanal lateral y mirando a la sala: antes estaba tras la mampara, justo en el eje del ascensor, y tapaba los puestos.
+  const tv = grp(g, W / 2 - 0.2, F, 0.95, -Math.PI / 2);
   add(rb(0.6, 0.38, 0.26, 0.01), P.black, tv, 0, 0.19, 0);
   for (const [px, pz] of [[-0.29, -0.12], [0.29, -0.12], [-0.29, 0.12], [0.29, 0.12]]) add(bx(0.015, 0.82, 0.015), P.alu, tv, px, 0.79, pz);
   add(rb(0.6, 0.03, 0.26, 0.008), P.black, tv, 0, 1.215, 0);
@@ -213,7 +219,7 @@ export default function build(k: InteriorKit, g: T.Object3D, det: T.Object3D) {
       cp.scale.setScalar(0.8 + ((i + n) % 3) * 0.2);
     }
   // Zona de descanso del equipo.
-  sofa(g, -2.57, 1.14, Math.PI / 2, 1.2, M.graphite as T.MeshStandardMaterial, crimson);
+  sofa(g, -2.57, 1.14, Math.PI / 2, 1.2, M.cloth('#454951'), M.cloth('#a3162c'));
   const ct = grp(g, -1.95, F, 1.14);
   add(rb(0.4, 0.025, 0.7, 0.008), P.black, ct, 0, 0.22, 0);
   for (const s of [-1, 1]) add(bx(0.36, 0.2, 0.02), P.black, ct, 0, 0.1, s * 0.33);

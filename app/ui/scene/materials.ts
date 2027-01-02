@@ -278,7 +278,11 @@ export function makeMaterials(THREE: Three, texSize = 0) {
       grain(c, w, h, 2000, ['#c9c0b0', '#e6dfd3'], 2.2);
       joints(c, w, h, 2, 2, 'rgba(140,130,115,.45)', 1.5);
     }),
-    carpet: draw(256, 256, '#3a3f4b', (c, w, h) => grain(c, w, h, 8000, ['#2a2e38', '#525869', '#343947'], 2, 0.2)),
+    // Horneados con Cycles (scripts/horneado.py): hasta que llegan, su tono medio. Tejido y panel son claros: los tiñe cada mueble.
+    carpet: quick(256, 256, '#54585f', (c, w, h) => grain(c, w, h, 8000, ['#454951', '#656a73'], 2, 0.2)),
+    fabric: quick(64, 64, '#f0eeea', () => {}),
+    panel: quick(64, 64, '#efedea', () => {}),
+    bark: quick(64, 64, '#5e4c3d', () => {}),
     // Losas grandes de granito de la plaza: piedra natural con veta, manchas de desgaste y junta fina.
     granite: quick(256, 256, '#b7b1a6', (c, w, h) => {
       stains(c, w, h, 8, '#8f897e');
@@ -305,11 +309,12 @@ export function makeMaterials(THREE: Three, texSize = 0) {
     }),
   };
   type Kind = keyof typeof TEX;
-  const SCALE: Record<Kind, number> = { ando: 1, concrete: 2, oak: 1.1, grass: 2.4, paving: 1.2, asphalt: 4.5, gravel: 1.2, stone: 1.03, carpet: 1, tile: 1.4, granite: 1.8, brick: 1.6 };
+  const SCALE: Record<Kind, number> = { ando: 1, concrete: 2, oak: 1.1, grass: 2.4, paving: 1.2, asphalt: 4.5, gravel: 1.2, stone: 1.03, carpet: 0.2, fabric: 0.11, panel: 0.28, bark: 0.3, tile: 1.4, granite: 1.8, brick: 1.6 };
 
   // Mapas PBR derivados de la propia textura (la luminancia hace de altura):
   // normal map por diferencias finitas y un mapa ORM con oclusión en R y rugosidad en G.
-  const SCANNED: Kind[] = ['granite', 'ando', 'concrete', 'grass', 'tile', 'asphalt', 'oak', 'gravel', 'brick'];
+  const SCANNED: Kind[] = ['granite', 'ando', 'concrete', 'grass', 'tile', 'asphalt', 'oak', 'gravel', 'brick', 'carpet', 'fabric', 'panel', 'bark'];
+  const BAKED: Kind[] = ['carpet', 'fabric', 'panel', 'bark']; // solo en 512: su tesela cubre de 20 a 50 cm
   const derived = new Map<Kind, [T.Texture, T.Texture]>();
   const derive = (k: Kind) => {
     let d = derived.get(k);
@@ -407,7 +412,7 @@ export function makeMaterials(THREE: Three, texSize = 0) {
   const scan = async (load: (url: string) => Promise<T.CompressedTexture>) => {
     await Promise.all(SCANNED.map(async (k) => {
       try {
-        const maps = await Promise.all(['c', 'n', 'r'].map((m) => load(`/tex/${texSize}/${k}-${m}.ktx2`)));
+        const maps = await Promise.all(['c', 'n', 'r'].map((m) => load(`/tex/${BAKED.includes(k) ? 512 : texSize}/${k}-${m}.ktx2`)));
         const [n, r] = derive(k);
         [TEX[k], n, r].forEach((t, i) =>
           ready.push(() => {
@@ -559,6 +564,20 @@ roughnessFactor = clamp(roughnessFactor * (1.0 + (0.5 - mcr) * uAmt * 0.8), 0.04
     return m;
   };
 
+  // Desgaste con causa: copia de un material cuyo GLSL modula rugosidad y, apenas, tono según la posición en la escena
+  // (vMacro, en unidades) y el ruido macro (mcr). Sin texturas ni mallas nuevas.
+  const wear = (src: T.MeshStandardMaterial, key: string, glsl: string) => {
+    const m = macro(src.clone(), 0.12);
+    const base = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      base.call(m, sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <metalnessmap_fragment>', `{ float grano = texture2D(macroMap, vec2(vMacro.x + vMacro.z, vMacro.y) * 2.6).r;\n${glsl} }\nroughnessFactor = clamp(roughnessFactor, 0.04, 1.0);\n#include <metalnessmap_fragment>`);
+    };
+    m.customProgramCacheKey = () => `wear|${key}`;
+    return m;
+  };
+  const dyed = new Map<string, T.MeshStandardMaterial>();
+
   // Cristal: transparencia según el ángulo de visión (Fresnel). De frente deja ver el interior;
   // en escorzo refleja el cielo. Sin transmisión física, que exige otro render de la escena por frame.
   const fresnel = <M extends T.Material>(m: M, k: number, max: number) => {
@@ -628,6 +647,17 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
         bump: k === 'grass' ? 0.4 : k === 'gravel' ? 1 : k === 'tile' || k === 'stone' ? 0.35 : 0.55,
         ...(k === 'grass' ? { macro: 0.3, dry: 0.4, lawn: true } : {}),
       }),
+    // Tapicería y panel acústico horneados, teñidos. Se aplican a cajas con UV en unidades de escena (rb del kit).
+    cloth: (color: string, k: 'fabric' | 'panel' = 'fabric') => {
+      let m = dyed.get(k + color);
+      if (!m) {
+        m = surf(k, 1 / SCALE[k], 1 / SCALE[k], { rough: 1, bump: k === 'panel' ? 1 : 0.8 }).clone();
+        m.color.set(color);
+        dyed.set(k + color, m);
+      }
+      return m;
+    },
+    wear,
     // Aluminio lacado en grafito: la laca es dieléctrica y satinada. Con metal pulido, los remates horizontales
     // devolvían el sol rasante del atardecer como un destello que quemaba la planta superior.
     graphite: std('#25272b', 0.55, 0.35),
@@ -636,7 +666,7 @@ diffuseColor.a = min(diffuseColor.a * (1.0 + ${k.toFixed(1)} * fres), ${max.toFi
     alu: new THREE.MeshPhysicalMaterial({ color: '#3b3e44', roughness: 0.36, metalness: 1, clearcoat: 0.45, clearcoatRoughness: 0.2 }),
     // Acero inoxidable cepillado: reflejo estirado en la dirección del pulido.
     steel: new THREE.MeshPhysicalMaterial({ color: '#aeb3b8', roughness: 0.4, metalness: 1, anisotropy: 0.7 }),
-    bark: std('#5e4632', 0.9),
+    bark: surf('bark', 1, 4, { rough: 1, bump: 1 }),
     soil: std('#4a3b2d', 1),
     pv: new THREE.MeshPhysicalMaterial({ color: '#16202c', roughness: 0.25, metalness: 0.3, clearcoat: 1, clearcoatRoughness: 0.1 }),
     ceiling: new THREE.MeshStandardMaterial({ color: '#ebe6de', roughness: 0.92, emissive: '#6b6258', emissiveIntensity: 0.55 }),

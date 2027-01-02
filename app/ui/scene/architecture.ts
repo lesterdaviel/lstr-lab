@@ -275,7 +275,7 @@ const veg = (k: Kit) => {
     const bm = new THREE.CanvasTexture(bv);
     bm.colorSpace = THREE.SRGBColorSpace;
     bm.wrapS = bm.wrapT = THREE.RepeatWrapping;
-    bark[sp] = new THREE.MeshStandardMaterial({ map: bm, roughness: 0.95 });
+    bark[sp] = Object.assign(k.M.bark.clone(), { map: bm, roughness: 1 });
 
     // Racimo: tres planos cruzados (casi horizontales en el pino, que forma capas), cada uno a doble cara.
     const pos: number[] = [];
@@ -735,6 +735,15 @@ export function buildFloorShell(k: Kit, g: T.Group, f: number, n: number) {
   if (f < 3) {
     let m: T.Material = f ? M.ground(f === 1 ? 'carpet' : 'stone', W - 0.2, D - 0.2) : M.oak(W - 0.2, D - 0.2, true);
     if (f === 2) (m = m.clone()), Object.assign(m, { color: new THREE.Color('#d3d1cb'), roughness: 0.6 });
+    // Moqueta del bootcamp: el pelo se aplasta donde se pisa, del ascensor a la puerta de cristal y de ahí a los puestos.
+    if (f === 1) {
+      const o = size(f);
+      m = M.wear(m as T.MeshStandardMaterial, 'paso', `vec2 q = vMacro.xz - vec2(${o.x.toFixed(3)}, ${o.z.toFixed(3)});
+#define TRAMO(a, b) length(q - a - (b - a) * clamp(dot(q - a, b - a) / dot(b - a, b - a), 0.0, 1.0))
+float paso = min(TRAMO(vec2(-2.8, -0.45), vec2(-1.52, 0.1)), min(TRAMO(vec2(-1.52, 0.1), vec2(-1.3, 0.75)), TRAMO(vec2(-1.3, 0.75), vec2(2.3, -0.62))));
+paso = (1.0 - smoothstep(0.1, 0.42, paso + (mcr - 0.5) * 0.25)) * (0.55 + 0.45 * grano);
+roughnessFactor *= 1.0 - 0.25 * paso; diffuseColor.rgb *= 1.0 - 0.42 * paso;`);
+    }
     const o = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.03, D - 0.2), m);
     o.position.y = 0.155;
     o.receiveShadow = true;
@@ -761,6 +770,10 @@ export function buildFloorShell(k: Kit, g: T.Group, f: number, n: number) {
     blk(0.12, h - DOOR, b - a, M.ando(b - a, h - DOOR), -W / 2 + 0.06, SLAB + DOOR, zd, g);
     for (const s of [-1, 1]) blk(0.03, DOOR, 0.05, M.graphite, -W / 2 + 0.135, SLAB, zd + s * (LIFT_W / 2 + 0.035), g);
     blk(0.03, 0.06, LIFT_W + 0.12, M.graphite, -W / 2 + 0.135, SLAB + DOOR, zd, g);
+    // Rodapié de 7 cm al pie de los muros ciegos.
+    blk(W - 0.24, 0.04, 0.014, M.graphite, 0, 0.17, -D / 2 + 0.127, g, false);
+    blk(0.014, 0.04, a + D / 2 - 0.16, M.graphite, -W / 2 + 0.127, 0.17, (a - D / 2 + 0.08) / 2, g, false);
+    blk(0.014, 0.04, D / 2 - b - 0.1, M.graphite, -W / 2 + 0.127, 0.17, (b + D / 2) / 2, g, false);
   }
 
   // Techo interior con luminarias lineales y luz cálida.
@@ -903,35 +916,42 @@ export function buildCore(k: Kit, scene: T.Object3D, n: number) {
   const { x, z, w, d } = CORE;
   const H = n * FH + 1.8;
   const t = 0.16;
+  // Torre a la intemperie: el agua que rebosa la coronación deja regueros que se pierden hacia abajo, y la lluvia salpica
+  // los primeros 40 cm desde el suelo. Por dentro del edificio no cambia nada.
+  const ando = (a: number, b: number) =>
+    M.wear(M.ando(a, b), 'torre', `float hilo = smoothstep(0.52, 0.72, texture2D(macroMap, vec2((vMacro.x + vMacro.z) * 1.1, vMacro.y * 0.035)).r);
+float cae = hilo * smoothstep(${(H - 2.2).toFixed(2)}, ${(H - 0.05).toFixed(2)}, vMacro.y);
+float salpica = 1.0 - smoothstep(0.05, 0.3, vMacro.y + (grano - 0.5) * 0.2);
+roughnessFactor *= 1.0 + 0.12 * cae; diffuseColor.rgb *= 1.0 - 0.2 * cae - 0.16 * salpica;`);
   const fz = z + d / 2;
   // Muro frontal con la puerta del ascensor del vestíbulo; muro derecho con un hueco por planta y otro en la azotea.
   const ex0 = LOBBY.ex - LIFT_W / 2 - 0.01;
   const ex1 = LOBBY.ex + LIFT_W / 2 + 0.01;
-  blk(ex0 - (x - w / 2), H, t, M.ando(ex0 - (x - w / 2), H), (x - w / 2 + ex0) / 2, 0, fz - t / 2, scene);
-  blk(x + w / 2 - ex1, H, t, M.ando(x + w / 2 - ex1, H), (ex1 + x + w / 2) / 2, 0, fz - t / 2, scene);
-  blk(ex1 - ex0, H - SLAB - DOOR, t, M.ando(ex1 - ex0, H), LOBBY.ex, SLAB + DOOR, fz - t / 2, scene);
-  blk(w, H, t, M.ando(w, H), x, 0, z - d / 2 + t / 2, scene);
-  blk(t, H, d - 2 * t, M.ando(d, H), x - w / 2 + t / 2, 0, z, scene);
+  blk(ex0 - (x - w / 2), H, t, ando(ex0 - (x - w / 2), H), (x - w / 2 + ex0) / 2, 0, fz - t / 2, scene);
+  blk(x + w / 2 - ex1, H, t, ando(x + w / 2 - ex1, H), (ex1 + x + w / 2) / 2, 0, fz - t / 2, scene);
+  blk(ex1 - ex0, H - SLAB - DOOR, t, ando(ex1 - ex0, H), LOBBY.ex, SLAB + DOOR, fz - t / 2, scene);
+  blk(w, H, t, ando(w, H), x, 0, z - d / 2 + t / 2, scene);
+  blk(t, H, d - 2 * t, ando(d, H), x - w / 2 + t / 2, 0, z, scene);
   const rz0 = LIFT_Z - LIFT_W / 2 - 0.01;
   const rz1 = LIFT_Z + LIFT_W / 2 + 0.01;
   const zb = z - d / 2 + t;
   const zf = z + d / 2 - t;
   const rx = x + w / 2 - t / 2;
-  blk(t, H, rz0 - zb, M.ando(rz0 - zb, H), rx, 0, (zb + rz0) / 2, scene);
-  blk(t, H, zf - rz1, M.ando(zf - rz1, H), rx, 0, (rz1 + zf) / 2, scene);
+  blk(t, H, rz0 - zb, ando(rz0 - zb, H), rx, 0, (zb + rz0) / 2, scene);
+  blk(t, H, zf - rz1, ando(zf - rz1, H), rx, 0, (rz1 + zf) / 2, scene);
   const holes = [...Array.from({ length: n }, (_, f) => f * FH + SLAB), roofY(n)];
   let y0 = 0;
   let plug: T.Mesh | null = null;
   holes.forEach((hy, i) => {
-    if (hy > y0) blk(t, hy - y0, rz1 - rz0, M.ando(rz1 - rz0, hy - y0), rx, y0, LIFT_Z, scene);
+    if (hy > y0) blk(t, hy - y0, rz1 - rz0, ando(rz1 - rz0, hy - y0), rx, y0, LIFT_Z, scene);
     if (i === n) {
       // Sin la azotea desbloqueada el hueco de arriba queda cerrado con hormigón.
-      plug = blk(t, DOOR, rz1 - rz0, M.ando(rz1 - rz0, DOOR), rx, hy, LIFT_Z, scene);
+      plug = blk(t, DOOR, rz1 - rz0, ando(rz1 - rz0, DOOR), rx, hy, LIFT_Z, scene);
       plug.userData.dynamic = true;
     }
     y0 = hy + DOOR;
   });
-  blk(t, H - y0, rz1 - rz0, M.ando(rz1 - rz0, H - y0), rx, y0, LIFT_Z, scene);
+  blk(t, H - y0, rz1 - rz0, ando(rz1 - rz0, H - y0), rx, y0, LIFT_Z, scene);
   blk(w + 0.06, 0.12, d + 0.06, M.concrete(w, d), x, H, z, scene);
   blk(w + 0.08, 0.025, d + 0.08, M.graphite, x, H + 0.12, z, scene);
   // Proyectores al pie del núcleo: bañan el hormigón visto de abajo arriba y dejan leer el rótulo de noche.
@@ -1057,13 +1077,35 @@ export function buildLobby(k: Kit, scene: T.Object3D, crowd: People) {
     entry.open = k;
     doors.forEach((L, i) => (L.position.x = cx + (i ? 1 : -1) * (gap * 0.5 + k * travel)));
   };
+  // Huellas a la altura de la mano, junto al canto donde se encuentran las hojas: grasa mate sobre vidrio limpio.
+  {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    const c = cv.getContext('2d')!;
+    for (const [x, y, r] of [[62, 50, 22], [50, 78, 14], [78, 84, 11], [70, 30, 9]]) {
+      const gr = c.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, '#ffffffb0');
+      gr.addColorStop(1, '#ffffff00');
+      c.fillStyle = gr;
+      c.fillRect(0, 0, 128, 128);
+    }
+    const smear = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(cv), color: '#dfe3e2', transparent: true, opacity: 0.16, roughness: 0.85, depthWrite: false });
+    doors.forEach((L, i) => plane(0.14, 0.2, smear, (i ? -1 : 1) * (gap / 2 - 0.12), 0.62, 0.004, L));
+  }
   const travel = w / 2 - gap - 0.06; // las hojas se esconden tras los paños fijos sin llegar a las esquinas
 
   // Interior: mostrador de roble junto al ascensor, mirando a la entrada, con el anfitrión detrás.
   const dx = -4.75;
   const dz = 0.25;
-  blk(0.8, 0.62, 0.34, M.oak(0.8, 0.62), dx, SLAB, dz, scene);
-  blk(0.84, 0.03, 0.38, M.graphite, dx, SLAB + 0.62, dz, scene);
+  // Mostrador: la madera se pule en las aristas que se rozan al pasar y se ensucia a la altura del zapato; el tablero, donde
+  // se apoyan los antebrazos del visitante y las manos del anfitrión. El resto queda limpio.
+  const V = (n: number) => n.toFixed(3);
+  blk(0.8, 0.62, 0.34, M.wear(M.oak(0.8, 0.62), 'mostrador', `float canto = smoothstep(0.34, 0.4, abs(vMacro.x - ${V(dx)})) * smoothstep(0.25, 0.45, vMacro.y) * (0.4 + 0.6 * grano);
+float pie = (1.0 - smoothstep(0.02, 0.15, vMacro.y - ${V(SLAB + 0.05)} + (grano - 0.5) * 0.12));
+roughnessFactor *= 1.0 - 0.4 * canto + 0.3 * pie; diffuseColor.rgb *= 1.0 + 0.3 * canto - 0.5 * pie;`), dx, SLAB, dz, scene);
+  blk(0.82, 0.05, 0.36, M.graphite, dx, SLAB, dz, scene); // zócalo
+  blk(0.84, 0.03, 0.38, M.wear(M.graphite, 'tablero', `float apoyo = smoothstep(0.06, 0.17, abs(vMacro.z - ${V(dz)})) * (1.0 - smoothstep(0.2, 0.36, abs(vMacro.x - ${V(dx)}))) * smoothstep(0.3, 0.65, grano);
+roughnessFactor *= 1.0 - 0.45 * apoyo;`), dx, SLAB + 0.62, dz, scene);
   const desk = buildSign(THREE, MONOGRAM, { height: 0.15, depth: 0.012, standoff: 0.004, material: titanium(THREE) });
   desk.position.set(dx, SLAB + 0.36, dz + 0.172);
   scene.add(desk);

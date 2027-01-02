@@ -126,7 +126,7 @@ const FLOORS: Floor[] = [
       {
         id: 'dota:trophies',
         label: 'Vitrina de trofeos',
-        at: [-1.01, 0.95, -0.3],
+        at: [2.75, 0.95, 0.95], n: [-1, 0, 0],
         title: 'Series y torneos',
         text: 'Ninguna trayectoria está garantizada. Los tests simulan cientos de carreras comprobando contabilidad, trofeos y torneos.',
         img: '/img/series.webp',
@@ -2335,6 +2335,7 @@ export default function Hero() {
         if (!visible || lost || gameOpen()) return;
         const kA = rm ? 1 : 1 - Math.exp(-dt * 3.2); // arquitectura
         const kH = rm ? 1 : 1 - Math.exp(-dt * 12); // respuesta inmediata al pasar el ratón
+        atm.indoors(fp && fpLevel >= 0 && fpLevel < 5);
         atm.update(rm ? 1 : dt);
         if (flare > 0) {
           flare = Math.max(0, flare - dt * 0.3);
@@ -2800,6 +2801,14 @@ export default function Hero() {
   };
   const [fpKey, fpLabel] = fpPrompt ? fpPrompt.split('|') : ['', ''];
   const fpFreeUi = fpFree || edge.on;
+  // El aviso de controles orienta al entrar y se retira: después queda en H y en el panel de ayuda.
+  const [fpHint, setFpHint] = useState(true);
+  useEffect(() => {
+    if (!fpOn || !fpReady) return;
+    setFpHint(true);
+    const t = setTimeout(() => setFpHint(false), 8000);
+    return () => clearTimeout(t);
+  }, [fpOn, fpReady]);
   const fpPaused = fpOn && fpReady && !touch && !fpFreeUi && !fpLocked && !fpCard;
   const ctl = 'inline-flex min-h-11 min-w-11 items-center justify-center rounded-[2px] transition-colors duration-200 hover:bg-carbon hover:text-bone';
   const btn = (primary: boolean) =>
@@ -2887,7 +2896,7 @@ export default function Hero() {
             onMouseLeave={s.kind === 'gameplay' ? () => api.current?.hot(false) : undefined}
             aria-label={s.label}
             style={{ opacity: 0 }}
-            className="group absolute left-0 top-0 grid size-9 place-items-center rounded-full transition-opacity duration-300"
+            className="group absolute left-0 top-0 grid size-11 place-items-center rounded-full transition-opacity duration-300"
           >
             <span className={`grid size-[22px] place-items-center rounded-full border-2 border-white shadow-[0_2px_10px_#11111166] transition-transform group-hover:scale-110 ${focus === s ? 'bg-accent' : 'bg-carbon/80'}`}>
               <span className="size-1.5 rounded-full bg-white" />
@@ -3124,8 +3133,8 @@ export default function Hero() {
               )}
             </div>
           )}
-          {!touch && fpFreeUi && !fpCard && !fpHelp && (
-            <p className="pointer-events-none absolute left-1/2 top-[57%] z-20 -translate-x-1/2 whitespace-nowrap rounded-[3px] bg-carbon/70 px-3 py-1.5 text-[12.5px] text-bone backdrop-blur-sm">{edge.on ? 'Cursor a los bordes: moverte · arrastra: mirar · clic: interactuar' : 'Arrastra para mirar · clic: interactuar · H: controles'}</p>
+          {!touch && fpFreeUi && !fpCard && !fpHelp && fpHint && (
+            <p className="pointer-events-none absolute left-1/2 top-[68%] z-20 -translate-x-1/2 whitespace-nowrap rounded-[3px] bg-carbon/70 px-3 py-1.5 text-[12.5px] text-bone backdrop-blur-sm">{edge.on ? 'Cursor a los bordes: moverte · arrastra: mirar · clic: interactuar' : 'Arrastra para mirar · clic: interactuar · H: controles'}</p>
           )}
           {fpPaused && (
             <div role="dialog" aria-label="Exploración en pausa" className="absolute left-1/2 top-1/2 z-30 w-[min(340px,calc(100%-24px))] -translate-x-1/2 -translate-y-1/2 rounded-[4px] bg-carbon/92 p-5 text-bone shadow-[0_12px_40px_#0006] backdrop-blur">

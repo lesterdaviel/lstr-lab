@@ -38,7 +38,18 @@ export function makeInteriorKit(c: InteriorCtx, seed: number) {
     if (!g) cache.set(k, (g = make()));
     return g;
   };
-  const rb = (w: number, h: number, d: number, r = 0.012) => geo(`r${w}|${h}|${d}|${r}`, () => new c.RBox(w, h, d, 2, Math.min(r, Math.min(w, h, d) * 0.45)));
+  // UV en unidades de escena: cada cara repite su textura al mismo tamaño real (veta, hilo), sea cual sea la pieza.
+  const rb = (w: number, h: number, d: number, r = 0.012) =>
+    geo(`r${w}|${h}|${d}|${r}`, () => {
+      const g = new c.RBox(w, h, d, 2, Math.min(r, Math.min(w, h, d) * 0.45));
+      const uv = g.attributes.uv;
+      const side = uv.count / 6;
+      for (let i = 0; i < uv.count; i++) {
+        const f = Math.floor(i / side);
+        uv.setXY(i, uv.getX(i) * (f < 2 ? d : w), uv.getY(i) * (f === 2 || f === 3 ? d : h));
+      }
+      return g;
+    });
   const bx = (w: number, h: number, d: number) => geo(`b${w}|${h}|${d}`, () => new THREE.BoxGeometry(w, h, d));
   const cy = (r0: number, r1: number, h: number, s = 16) => geo(`c${r0}|${r1}|${h}|${s}`, () => new THREE.CylinderGeometry(r0, r1, h, s));
   const pl = (w: number, h: number) => geo(`p${w}|${h}`, () => new THREE.PlaneGeometry(w, h));
@@ -89,8 +100,8 @@ export function makeInteriorKit(c: InteriorCtx, seed: number) {
     bezel: S('#0b0c0e', 0.3, 0.3),
     alu: S('#b9bec4', 0.3, 1),
     white: S('#ecebe7', 0.58),
-    fabric: S('#3b3f46', 0.95),
-    sand: S('#cfc6b6', 0.95),
+    fabric: M.cloth('#4a4f58'),
+    sand: M.cloth('#cfc6b6'),
     cable: S('#1a1b1f', 0.6),
     keys: S('#4a4f58', 0.6),
     oak: M.oak(1, 1),

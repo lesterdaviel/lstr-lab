@@ -3,6 +3,7 @@
 //   node scripts/ktx2.mjs glb <carpeta de GLB originales> public/models/people [id]
 //   node scripts/ktx2.mjs cards <atlas.png>                 → public/tex/plantas.ktx2 (tarjetas lejanas; el PNG sale de
 //                                                            lstrPerf.shootCards() con las cuatro plantas cargadas y ?achdev)
+//   node scripts/ktx2.mjs bake <carpeta>                   → public/tex/512/{carpet,fabric,panel,bark}-<c|n|r>.ktx2 (mapas de horneado.py)
 // Requiere ktx2-encoder (npm i --no-save ktx2-encoder; solo para regenerar recursos, no forma parte del sitio).
 // ETC1S y no UASTC: a igualdad de vista pesa entre 4 y 10 veces menos y en la GPU ocupa lo mismo o la mitad.
 import fs from 'node:fs';
@@ -21,6 +22,12 @@ const ktx = (buf, { srgb, normal = false, flip = false, q = 160 }) =>
 const [mode, ...a] = process.argv.slice(2);
 if (mode === 'cards') {
   fs.writeFileSync('public/tex/plantas.ktx2', await ktx(fs.readFileSync(a[0]), { srgb: true, flip: true, q: 200 }));
+  process.exit(0);
+}
+if (mode === 'bake') {
+  for (const [from, k] of Object.entries({ moqueta: 'carpet', tejido: 'fabric', panel: 'panel', corteza: 'bark' }))
+    for (const [suffix, m] of Object.entries({ basecolor: 'c', normal: 'n', orm: 'r' }))
+      fs.writeFileSync(`public/tex/512/${k}-${m}.ktx2`, await ktx(fs.readFileSync(`${a[0]}/${from}_${suffix}.png`), { srgb: m === 'c', normal: m === 'n', flip: true }));
   process.exit(0);
 }
 if (mode === 'tex')
